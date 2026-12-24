@@ -1,0 +1,949 @@
+"use client";
+
+import React, { useState } from "react";
+import {
+  AlertTriangle,
+  Download,
+  PiggyBank,
+  Plus,
+  Receipt,
+} from "lucide-react";
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
+import { calculateFinancialSummary, getBudgetItemPaid } from "@/lib/calculations";
+import { exportFinanceReportXlsx } from "@/lib/export-utils";
+import { formatRupiah, formatRupiahShort, formatTanggalID } from "@/lib/format";
+import { BudgetItem, KeuanganSubTab } from "@/lib/types";
+import { ModalDialog } from "./PersiapanScreen";
+import { useWedding } from "./WeddingContext";
+
+export function KeuanganScreen() {
+  const {
+    state,
+    keuanganTab,
+    setKeuanganTab,
+    setActivePlan,
+    setBudgetCap,
+    addBudgetItem,
+    recordPayment,
+    addSavingsEntry,
+    updateSavingsGoal,
+  } = useWedding();
+
+  const fin = calculateFinancialSummary(state);
+
+  // Payment modal
+  const [showPayModal, setShowPayModal] = useState(false);
+  const [payBudgetId, setPayBudgetId] = useState(state.budgetItems[0]?.id ?? "");
+  const [payTitle, setPayTitle] = useState("");
+  const [payAmount, setPayAmount] = useState("");
+  const [payDate, setPayDate] = useState(state.simulatedToday);
+  const [paySource, setPaySource] = useState<"savings" | "other">("savings");
+  const [payError, setPayError] = useState<string | null>(null);
+  const [payKey, setPayKey] = useState(() => `k-${Date.now()}`);
+
+  // Budget item modal
+  const [showItemModal, setShowItemModal] = useState(false);
+  const [itemName, setItemName] = useState("");
+  const [itemCategory, setItemCategory] = useState<BudgetItem["category"]>("Lainnya");
+  const [itemPlanA, setItemPlanA] = useState("");
+  const [itemPlanB, setItemPlanB] = useState("");
+
+  // Edit cap modal
+  const [showCapModal, setShowCapModal] = useState(false);
+  const [capInput, setCapInput] = useState(String(state.budgetCap));
+
+  // Savings modal
+  const [showSavModal, setShowSavModal] = useState(false);
+  const [savType, setSavType] = useState<"deposit" | "withdrawal">("deposit");
+  const [savAmount, setSavAmount] = useState("");
+  const [savNote, setSavNote] = useState("");
+  const [showSavGoalModal, setShowSavGoalModal] = useState(false);
+  const [goalTarget, setGoalTarget] = useState(String(state.savingsTarget));
+  const [goalDate, setGoalDate] = useState(state.savingsTargetDate);
+
+  // Laporan filters
+  const [repEvent, setRepEvent] = useState("all");
+  const [repCat, setRepCat] = useState("all");
+
+  const tabs: { id: KeuanganSubTab; label: string }[] = [
+    { id: "anggaran", label: "Anggaran" },
+    { id: "bayar", label: "Bayar" },
+    { id: "tabungan", label: "Tabungan" },
+    { id: "laporan", label: "Laporan" },
+  ];
+
+  // Hitung segmen donat berdasarkan pagu
+  const chartColors = ["var(--chart-1)", "var(--chart-2)", "#7A9889", "#A8B8AF"];
+  const rawSegments = fin.categoryBreakdown.map((c, idx) => ({
+    label: c.category,
+    amount: c.projected,
+    pct: fin.pagu > 0 ? Math.round((c.projected / fin.pagu) * 100) : 0,
+    color: chartColors[idx % chartColors.length],
+  }));
+
+  if (fin.remainingBudgetCap > 0) {
+    rawSegments.push({
+      label: "Sisa pagu",
+      amount: fin.remainingBudgetCap,
+      pct: Math.round((fin.remainingBudgetCap / fin.pagu) * 100),
+      color: "var(--chart-3)",
+    });
+  }
+
+  const openPaymentModal = (presetBudgetId?: string, presetTitle?: string, presetAmount?: number) => {
+    setPayBudgetId(presetBudgetId ?? state.budgetItems[0]?.id ?? "");
+    setPayTitle(presetTitle ?? "");
+    setPayAmount(presetAmount ? String(presetAmount) : "");
+    setPayDate(state.simulatedToday);
+    setPayError(null);
+    setPayKey(`pay-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
+    setShowPayModal(true);
+  };
+
+  const handlePaymentSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const numeric = parseInt(payAmount, 10);
+    if (!Number.isFinite(numeric) || numeric <= 0) {
+      setPayError("Nominal harus berupa angka bulat positif.");
+      return;
+    }
+    const linkedBudget = state.budgetItems.find((b) => b.id === payBudgetId);
+    const matchingInstallment = state.installments.find(
+      (i) => i.budgetItemId === payBudgetId && i.amount - i.paidAmount > 0
+    );
+    const res = await recordPayment({
+      budgetItemId: payBudgetId,
+      vendorId: linkedBudget?.vendorId ?? null,
+      installmentId: matchingInstallment?.id ?? null,
+      title: payTitle.trim() || `Pembayaran ${linkedBudget?.name ?? "acara"}`,
+      amount: numeric,
+      paidAt: payDate,
+      source: paySource,
+      idempotencyKey: payKey,
+    });
+    if (!res.ok) {
+      setPayError(res.error ?? "Gagal mencatat pembayaran.");
+      return;
+    }
+    setShowPayModal(false);
+  };
+
+  const filteredReportPayments = state.payments.filter((p) => {
+    const b = state.budgetItems.find((item) => item.id === p.budgetItemId);
+    if (repEvent !== "all" && b && b.eventId !== repEvent) return false;
+    if (repCat !== "all" && b && b.category !== repCat) return false;
+    return true;
+  });
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h1 className="font-serif-display text-[30px] leading-tight font-semibold">
+          Keuangan
+        </h1>
+        <button
+          type="button"
+          onClick={() => {
+            setCapInput(String(state.budgetCap));
+            setShowCapModal(true);
+          }}
+          className="text-xs font-semibold px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] tabular-nums"
+        >
+          Pagu {formatRupiahShort(fin.pagu)}
+        </button>
+      </div>
+
+      {/* Segmented Tabs: Anggaran | Bayar | Tabungan | Laporan */}
+      <div
+        role="tablist"
+        aria-label="Bagian keuangan"
+        className="grid grid-cols-4 gap-1 p-1 rounded-full bg-[var(--bg-subtle)] border border-[var(--border-subtle)]"
+      >
+        {tabs.map((t) => {
+          const active = keuanganTab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setKeuanganTab(t.id)}
+              className={`h-10 rounded-full text-xs font-semibold transition-colors ${
+                active
+                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm"
+                  : "text-[var(--text-secondary)]"
+              }`}
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {fin.isOverBudget && (
+        <div
+          role="alert"
+          className="rounded-xl bg-[var(--status-danger-bg)] text-[var(--status-danger)] px-4 py-3 text-xs font-medium flex items-start gap-2"
+        >
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>
+            Proyeksi biaya ({formatRupiah(fin.projectedTotal)}) melebihi pagu anggaran sebesar{" "}
+            {formatRupiah(Math.abs(fin.remainingBudgetCap))}.
+          </span>
+        </div>
+      )}
+
+      {/* TAB 1: ANGGARAN & PLAN A/B (F04, F05) */}
+      {keuanganTab === "anggaran" && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Diagram Donat Recharts Berlabel */}
+            <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 flex flex-col items-center">
+              <div className="relative w-48 h-48 flex items-center justify-center">
+                {rawSegments.length > 0 ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={rawSegments}
+                        dataKey="amount"
+                        nameKey="label"
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={56}
+                        outerRadius={80}
+                        startAngle={90}
+                        endAngle={-270}
+                        stroke="none"
+                        isAnimationActive={false}
+                      >
+                        {rawSegments.map((seg, i) => (
+                          <Cell key={`${seg.label}-${i}`} fill={seg.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        formatter={(val) => formatRupiahShort(Number(val ?? 0))}
+                        contentStyle={{
+                          borderRadius: "12px",
+                          fontSize: "12px",
+                          border: "1px solid var(--border-subtle)",
+                          backgroundColor: "var(--bg-surface)",
+                          color: "var(--text-primary)",
+                        }}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="w-36 h-36 rounded-full border-[18px] border-[var(--bg-subtle)]" />
+                )}
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-4">
+                  <span className="text-[11px] text-[var(--text-secondary)]">Proyeksi</span>
+                  <span className="text-lg font-bold tabular-nums leading-tight">
+                    {formatRupiahShort(fin.projectedTotal)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Legenda berlabel + persentase */}
+              <ul className="w-full space-y-2 mt-4">
+                {rawSegments.map((seg) => (
+                  <li key={seg.label} className="flex items-center justify-between text-sm">
+                    <span className="flex items-center gap-2.5">
+                      <span
+                        className="w-3 h-3 rounded-full shrink-0"
+                        style={{ backgroundColor: seg.color }}
+                      />
+                      <span className="font-medium">{seg.label}</span>
+                      <span className="text-xs text-[var(--text-secondary)] tabular-nums">
+                        ({seg.pct}%)
+                      </span>
+                    </span>
+                    <span className="font-semibold tabular-nums">
+                      {formatRupiahShort(seg.amount)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+
+              {/* Toggle Plan A / Plan B (tidak mengubah DP) */}
+              <div className="w-full grid grid-cols-2 gap-2 mt-5 p-1 rounded-xl bg-[var(--bg-subtle)]">
+                {(["A", "B"] as const).map((plan) => {
+                  const active = state.activePlan === plan;
+                  const est = plan === "A" ? fin.totalPlanA : fin.totalPlanB;
+                  return (
+                    <button
+                      key={plan}
+                      type="button"
+                      onClick={() => setActivePlan(plan)}
+                      className={`py-2 px-3 rounded-lg text-xs font-semibold transition-colors ${
+                        active
+                          ? "bg-[var(--accent-primary)] text-[var(--accent-on-primary)]"
+                          : "text-[var(--text-secondary)]"
+                      }`}
+                    >
+                      <div>Plan {plan}</div>
+                      <div className="text-[11px] opacity-90 tabular-nums">
+                        Est. {formatRupiahShort(est)}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-[var(--text-secondary)] text-center mt-2">
+                Selisih Plan A vs B: {formatRupiah(Math.abs(fin.totalPlanB - fin.totalPlanA))} · Pergantian rencana tidak mengubah DP/kontrak.
+              </p>
+            </section>
+
+            {/* Ringkasan 4 Angka Kunci + Daftar Pos Biaya */}
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-2.5">
+                <MetricBox label="Estimasi Plan aktif" value={formatRupiah(fin.activeEstimateTotal)} />
+                <MetricBox label="Terbayar (aktual)" value={formatRupiah(fin.totalPaid)} />
+                <MetricBox label="Sisa kewajiban deal" value={formatRupiah(fin.remainingObligation)} />
+                <MetricBox
+                  label="Sisa pagu proyeksi"
+                  value={formatRupiah(fin.remainingBudgetCap)}
+                  danger={fin.isOverBudget}
+                />
+              </div>
+
+              <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-semibold">Rincian pos biaya</h2>
+                  <button
+                    type="button"
+                    onClick={() => setShowItemModal(true)}
+                    className="text-xs font-semibold text-[var(--accent-primary)] py-1 px-2"
+                  >
+                    + Pos biaya
+                  </button>
+                </div>
+                <ul className="divide-y divide-[var(--border-subtle)]">
+                  {state.budgetItems.map((item) => {
+                    const paid = getBudgetItemPaid(item.id, state.payments);
+                    const est = state.activePlan === "A" ? item.planA : item.planB;
+                    const missingEst = est === null;
+                    return (
+                      <li key={item.id} className="py-2.5 space-y-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="text-sm font-medium">{item.name}</p>
+                            <p className="text-[11px] text-[var(--text-secondary)]">
+                              {item.category} · {item.eventId === "shared" ? "Biaya bersama" : "Per acara"}
+                            </p>
+                          </div>
+                          <div className="text-right tabular-nums">
+                            {item.agreedAmount !== null ? (
+                              <span className="text-xs font-bold text-[var(--accent-primary)]">
+                                Deal {formatRupiah(item.agreedAmount)}
+                              </span>
+                            ) : missingEst ? (
+                              <span className="text-xs font-medium text-[var(--status-warning)]">
+                                Belum diestimasi
+                              </span>
+                            ) : (
+                              <span className="text-xs font-semibold">
+                                Est. {formatRupiah(est ?? 0)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)] tabular-nums">
+                          <span>
+                            A: {item.planA !== null ? formatRupiahShort(item.planA) : "-"} · B:{" "}
+                            {item.planB !== null ? formatRupiahShort(item.planB) : "-"}
+                          </span>
+                          <span>Terbayar: {formatRupiah(paid)}</span>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => openPaymentModal()}
+            className="w-full h-12 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] font-semibold text-sm flex items-center justify-center gap-2"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Catat pembayaran</span>
+          </button>
+        </div>
+      )}
+
+      {/* TAB 2: JADWAL TAGIHAN & TRANSAKSI AKTUAL (F08) */}
+      {keuanganTab === "bayar" && (
+        <div className="space-y-4">
+          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
+            <h2 className="text-sm font-semibold">Jadwal tagihan</h2>
+            <ul className="divide-y divide-[var(--border-subtle)]">
+              {state.installments.map((inst) => {
+                const remaining = Math.max(0, inst.amount - inst.paidAmount);
+                const isPaid = remaining === 0;
+                return (
+                  <li key={inst.id} className="py-3 flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-medium">{inst.title}</p>
+                      <p className="text-xs text-[var(--text-secondary)] tabular-nums">
+                        Jatuh tempo {formatTanggalID(inst.dueDate)} · Total {formatRupiah(inst.amount)}
+                      </p>
+                      <p className="text-xs font-semibold tabular-nums mt-0.5">
+                        {isPaid ? (
+                          <span className="text-[var(--status-success)]">Lunas</span>
+                        ) : (
+                          <span>Sisa {formatRupiah(remaining)}</span>
+                        )}
+                      </p>
+                    </div>
+                    {!isPaid && (
+                      <button
+                        type="button"
+                        onClick={() => openPaymentModal(inst.budgetItemId, inst.title, remaining)}
+                        className="px-3.5 h-10 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] text-xs font-semibold shrink-0"
+                      >
+                        Bayar
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+
+          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
+            <h2 className="text-sm font-semibold">Riwayat pembayaran aktual</h2>
+            {state.payments.length === 0 ? (
+              <p className="text-xs text-[var(--text-secondary)]">Belum ada pembayaran tercatat.</p>
+            ) : (
+              <ul className="divide-y divide-[var(--border-subtle)]">
+                {state.payments.map((p) => (
+                  <li key={p.id} className="py-2.5 flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-medium">{p.title}</p>
+                      <p className="text-xs text-[var(--text-secondary)]">
+                        {formatTanggalID(p.paidAt)} ·{" "}
+                        {p.source === "savings" ? "Sumber: Tabungan" : "Sumber: Dana Lain"}
+                      </p>
+                    </div>
+                    <span className="text-sm font-bold tabular-nums">{formatRupiah(p.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <button
+            type="button"
+            onClick={() => openPaymentModal()}
+            className="w-full h-12 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] font-semibold text-sm flex items-center justify-center gap-2"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Catat pembayaran</span>
+          </button>
+        </div>
+      )}
+
+      {/* TAB 3: TABUNGAN (F06) */}
+      {keuanganTab === "tabungan" && (
+        <div className="space-y-4">
+          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <PiggyBank className="w-5 h-5 text-[var(--accent-primary)]" />
+                <span className="text-xs font-medium text-[var(--text-secondary)]">
+                  Saldo tabungan saat ini
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setGoalTarget(String(state.savingsTarget));
+                  setGoalDate(state.savingsTargetDate);
+                  setShowSavGoalModal(true);
+                }}
+                className="text-xs font-semibold text-[var(--accent-primary)]"
+              >
+                Atur target
+              </button>
+            </div>
+            <div className="text-2xl font-bold tabular-nums">{formatRupiah(fin.savingsBalance)}</div>
+            <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-[var(--border-subtle)] text-xs">
+              <div>
+                <div className="text-[var(--text-secondary)]">Target saldo</div>
+                <div className="font-semibold tabular-nums mt-0.5">
+                  {state.savingsTarget > 0 ? formatRupiah(state.savingsTarget) : "Belum diatur"}
+                </div>
+              </div>
+              <div>
+                <div className="text-[var(--text-secondary)]">Kekurangan</div>
+                <div className="font-semibold tabular-nums mt-0.5">
+                  {state.savingsTarget > 0 ? formatRupiah(fin.savingsShortfall) : "-"}
+                </div>
+              </div>
+            </div>
+            {fin.savingsMonthlyTarget !== null && (
+              <div className="rounded-xl bg-[var(--bg-subtle)] p-3 text-xs">
+                {fin.monthsUntilSavingsTarget <= 0 ? (
+                  <span>
+                    Target tanggal terlewat. Kekurangan langsung:{" "}
+                    <strong className="tabular-nums">{formatRupiah(fin.savingsShortfall)}</strong>
+                  </span>
+                ) : (
+                  <span>
+                    Perlu menabung{" "}
+                    <strong className="tabular-nums">{formatRupiah(fin.savingsMonthlyTarget)}/bulan</strong>{" "}
+                    ({fin.monthsUntilSavingsTarget} bulan hingga {formatTanggalID(state.savingsTargetDate)})
+                  </span>
+                )}
+              </div>
+            )}
+          </section>
+
+          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-2.5">
+            <h2 className="text-sm font-semibold">Mutasi tabungan</h2>
+            <ul className="divide-y divide-[var(--border-subtle)]">
+              {state.savingsEntries.map((entry) => (
+                <li key={entry.id} className="py-2.5 flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-medium">{entry.note}</p>
+                    <p className="text-[11px] text-[var(--text-secondary)]">
+                      {formatTanggalID(entry.date)} ·{" "}
+                      {entry.type === "initial"
+                        ? "Saldo awal"
+                        : entry.type === "deposit"
+                        ? "Setoran"
+                        : "Penarikan"}
+                    </p>
+                  </div>
+                  <span
+                    className={`text-sm font-bold tabular-nums ${
+                      entry.type === "withdrawal"
+                        ? "text-[var(--status-danger)]"
+                        : "text-[var(--status-success)]"
+                    }`}
+                  >
+                    {entry.type === "withdrawal" ? "-" : "+"}
+                    {formatRupiah(entry.amount)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <button
+            type="button"
+            onClick={() => setShowSavModal(true)}
+            className="w-full h-12 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] font-semibold text-sm flex items-center justify-center gap-2"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Catat setoran / penarikan</span>
+          </button>
+        </div>
+      )}
+
+      {/* TAB 4: LAPORAN REALISASI (F30) */}
+      {keuanganTab === "laporan" && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-2.5">
+            <select
+              aria-label="Filter acara laporan"
+              value={repEvent}
+              onChange={(e) => setRepEvent(e.target.value)}
+              className="h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-medium"
+            >
+              <option value="all">Semua acara</option>
+              <option value="shared">Biaya bersama</option>
+              {state.events.map((ev) => (
+                <option key={ev.id} value={ev.id}>
+                  {ev.name}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filter kategori laporan"
+              value={repCat}
+              onChange={(e) => setRepCat(e.target.value)}
+              className="h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-medium"
+            >
+              <option value="all">Semua kategori</option>
+              <option value="Katering">Katering</option>
+              <option value="Dekorasi">Dekorasi</option>
+              <option value="Venue">Venue</option>
+              <option value="Busana">Busana</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <MetricBox
+              label="Subtotal transaksi filter"
+              value={formatRupiah(filteredReportPayments.reduce((s, p) => s + p.amount, 0))}
+            />
+            <MetricBox label="Sisa komitmen total" value={formatRupiah(fin.remainingObligation)} />
+          </div>
+
+          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-2.5">
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              <Receipt className="w-4 h-4 text-[var(--accent-primary)]" />
+              <span>Daftar transaksi ({filteredReportPayments.length})</span>
+            </div>
+            <ul className="divide-y divide-[var(--border-subtle)]">
+              {filteredReportPayments.map((p) => (
+                <li key={p.id} className="py-2.5 flex items-center justify-between gap-2 text-sm">
+                  <div>
+                    <p className="font-medium">{p.title}</p>
+                    <p className="text-xs text-[var(--text-secondary)]">{formatTanggalID(p.paidAt)}</p>
+                  </div>
+                  <span className="font-bold tabular-nums">{formatRupiah(p.amount)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <button
+            type="button"
+            onClick={() => exportFinanceReportXlsx(state, repEvent, repCat)}
+            className="w-full h-12 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] font-semibold text-sm flex items-center justify-center gap-2"
+          >
+            <Download className="w-4 h-4" />
+            <span>Ekspor Laporan Excel (.XLSX)</span>
+          </button>
+        </div>
+      )}
+
+      {/* Modal Catat Pembayaran */}
+      {showPayModal && (
+        <ModalDialog title="Catat Pembayaran" onClose={() => setShowPayModal(false)}>
+          <form onSubmit={handlePaymentSubmit} className="space-y-3">
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                Pos biaya / kontrak
+              </label>
+              <select
+                value={payBudgetId}
+                onChange={(e) => setPayBudgetId(e.target.value)}
+                className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+              >
+                {state.budgetItems.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                Keterangan pembayaran
+              </label>
+              <input
+                type="text"
+                required
+                value={payTitle}
+                onChange={(e) => setPayTitle(e.target.value)}
+                placeholder="Mis. Termin 2 Katering"
+                className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                  Nominal (Rp)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  required
+                  value={payAmount}
+                  onChange={(e) => setPayAmount(e.target.value)}
+                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                  Tanggal bayar
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={payDate}
+                  onChange={(e) => setPayDate(e.target.value)}
+                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                Sumber dana
+              </label>
+              <select
+                value={paySource}
+                onChange={(e) => setPaySource(e.target.value as "savings" | "other")}
+                className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+              >
+                <option value="savings">Tabungan Nikah (otomatis potong saldo)</option>
+                <option value="other">Sumber dana lain (tidak memotong tabungan)</option>
+              </select>
+            </div>
+            {payError && (
+              <p role="alert" className="text-xs text-[var(--status-danger)] bg-[var(--status-danger-bg)] p-2.5 rounded-xl">
+                {payError}
+              </p>
+            )}
+            <button
+              type="submit"
+              className="w-full h-12 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] font-semibold text-sm"
+            >
+              Simpan pembayaran
+            </button>
+          </form>
+        </ModalDialog>
+      )}
+
+      {/* Modal Tambah Pos Biaya */}
+      {showItemModal && (
+        <ModalDialog title="Tambah Pos Biaya" onClose={() => setShowItemModal(false)}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!itemName.trim()) return;
+              addBudgetItem({
+                name: itemName.trim(),
+                category: itemCategory,
+                eventId: "shared",
+                planA: itemPlanA ? Number(itemPlanA) : null,
+                planB: itemPlanB ? Number(itemPlanB) : null,
+                agreedAmount: null,
+                vendorId: null,
+              });
+              setItemName("");
+              setItemPlanA("");
+              setItemPlanB("");
+              setShowItemModal(false);
+            }}
+            className="space-y-3"
+          >
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                Nama pos biaya
+              </label>
+              <input
+                type="text"
+                required
+                value={itemName}
+                onChange={(e) => setItemName(e.target.value)}
+                placeholder="Mis. Dokumentasi foto & video"
+                className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                Kategori
+              </label>
+              <select
+                value={itemCategory}
+                onChange={(e) => setItemCategory(e.target.value as BudgetItem["category"])}
+                className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+              >
+                <option value="Venue">Venue</option>
+                <option value="Katering">Katering</option>
+                <option value="Dekorasi">Dekorasi</option>
+                <option value="Busana">Busana</option>
+                <option value="Dokumentasi">Dokumentasi</option>
+                <option value="Lainnya">Lainnya</option>
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                  Estimasi Plan A (Rp)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={itemPlanA}
+                  onChange={(e) => setItemPlanA(e.target.value)}
+                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                  Estimasi Plan B (Rp)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={itemPlanB}
+                  onChange={(e) => setItemPlanB(e.target.value)}
+                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm tabular-nums"
+                />
+              </div>
+            </div>
+            <button
+              type="submit"
+              className="w-full h-12 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] font-semibold text-sm"
+            >
+              Simpan pos biaya
+            </button>
+          </form>
+        </ModalDialog>
+      )}
+
+      {/* Modal Ubah Pagu */}
+      {showCapModal && (
+        <ModalDialog title="Ubah Pagu Anggaran" onClose={() => setShowCapModal(false)}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setBudgetCap(Math.max(0, parseInt(capInput, 10) || 0));
+              setShowCapModal(false);
+            }}
+            className="space-y-3"
+          >
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                Batas pagu total (Rp)
+              </label>
+              <input
+                type="number"
+                min="0"
+                required
+                value={capInput}
+                onChange={(e) => setCapInput(e.target.value)}
+                className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm tabular-nums"
+              />
+            </div>
+            <button
+              type="submit"
+              className="w-full h-12 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] font-semibold text-sm"
+            >
+              Simpan pagu
+            </button>
+          </form>
+        </ModalDialog>
+      )}
+
+      {/* Modal Catat Setoran / Penarikan */}
+      {showSavModal && (
+        <ModalDialog title="Mutasi Tabungan" onClose={() => setShowSavModal(false)}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const amt = parseInt(savAmount, 10);
+              if (!amt || amt <= 0) return;
+              addSavingsEntry({
+                type: savType,
+                amount: amt,
+                date: state.simulatedToday,
+                note: savNote.trim() || (savType === "deposit" ? "Setoran tabungan" : "Penarikan manual"),
+              });
+              setSavAmount("");
+              setSavNote("");
+              setShowSavModal(false);
+            }}
+            className="space-y-3"
+          >
+            <div className="grid grid-cols-2 gap-2">
+              {(["deposit", "withdrawal"] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setSavType(t)}
+                  className={`h-11 rounded-xl text-xs font-semibold border ${
+                    savType === t
+                      ? "bg-[var(--accent-primary)] text-[var(--accent-on-primary)] border-transparent"
+                      : "border-[var(--border-subtle)] text-[var(--text-secondary)]"
+                  }`}
+                >
+                  {t === "deposit" ? "Setoran (+)" : "Penarikan (-)"}
+                </button>
+              ))}
+            </div>
+            <input
+              type="number"
+              min="1"
+              required
+              placeholder="Nominal (Rp)"
+              value={savAmount}
+              onChange={(e) => setSavAmount(e.target.value)}
+              className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm tabular-nums"
+            />
+            <input
+              type="text"
+              placeholder="Catatan"
+              value={savNote}
+              onChange={(e) => setSavNote(e.target.value)}
+              className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+            />
+            <button
+              type="submit"
+              className="w-full h-12 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] font-semibold text-sm"
+            >
+              Simpan mutasi
+            </button>
+          </form>
+        </ModalDialog>
+      )}
+
+      {/* Modal Target Tabungan */}
+      {showSavGoalModal && (
+        <ModalDialog title="Target Tabungan" onClose={() => setShowSavGoalModal(false)}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              updateSavingsGoal(Math.max(0, parseInt(goalTarget, 10) || 0), goalDate);
+              setShowSavGoalModal(false);
+            }}
+            className="space-y-3"
+          >
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                Target saldo (Rp) — isi 0 jika belum diatur
+              </label>
+              <input
+                type="number"
+                min="0"
+                value={goalTarget}
+                onChange={(e) => setGoalTarget(e.target.value)}
+                className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm tabular-nums"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                Tanggal target
+              </label>
+              <input
+                type="date"
+                value={goalDate}
+                onChange={(e) => setGoalDate(e.target.value)}
+                className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+              />
+            </div>
+            <button
+              type="submit"
+              className="w-full h-12 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] font-semibold text-sm"
+            >
+              Simpan target
+            </button>
+          </form>
+        </ModalDialog>
+      )}
+    </div>
+  );
+}
+
+function MetricBox({ label, value, danger }: { label: string; value: string; danger?: boolean }) {
+  return (
+    <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
+      <div className="text-[11px] text-[var(--text-secondary)]">{label}</div>
+      <div
+        className={`text-sm font-bold tabular-nums mt-1 ${
+          danger ? "text-[var(--status-danger)]" : "text-[var(--text-primary)]"
+        }`}
+      >
+        {value}
+      </div>
+    </div>
+  );
+}

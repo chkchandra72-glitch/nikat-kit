@@ -1,0 +1,117 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="ivory-sage"] {
+  --bg-canvas: #FAF8F4;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F2EFE9;
+  --bg-glass: rgba(250, 248, 244, 0.82);
+  --text-primary: #20342F;
+  --text-secondary: #5B6D68;
+  --accent-primary: #355E52;
+  --accent-soft: #DCE6E1;
+  --accent-on-primary: #FFFFFF;
+  --border-subtle: #E6E1D8;
+  --status-success: #2E6F56;
+  --status-success-bg: #E6F2EC;
+  --status-warning: #A85E12;
+  --status-warning-bg: #FDF2E4;
+  --status-danger: #B43C3C;
+  --status-danger-bg: #FCECEC;
+  --chart-1: #355E52;
+  --chart-2: #8CA69A;
+  --chart-3: #E6E1D8;
+}
+
+[data-theme="rose"] {
+  --bg-canvas: #FCF7F7;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F5EBEB;
+  --bg-glass: rgba(252, 247, 247, 0.84);
+  --text-primary: #3A2429;
+  --text-secondary: #745B60;
+  --accent-primary: #8C4A58;
+  --accent-soft: #F2DCE1;
+  --accent-on-primary: #FFFFFF;
+  --border-subtle: #EBDCDC;
+  --status-success: #2E6F56;
+  --status-success-bg: #E6F2EC;
+  --status-warning: #A85E12;
+  --status-warning-bg: #FDF2E4;
+  --status-danger: #B43C3C;
+  --status-danger-bg: #FCECEC;
+  --chart-1: #8C4A58;
+  --chart-2: #C7939E;
+  --chart-3: #EFE2E4;
+}
+
+[data-theme="midnight"] {
+  --bg-canvas: #121817;
+  --bg-surface: #1B2422;
+  --bg-subtle: #232E2B;
+  --bg-glass: rgba(24, 32, 30, 0.86);
+  --text-primary: #F2F5F3;
+  --text-secondary: #A7B5B0;
+  --accent-primary: #6FA896;
+  --accent-soft: #263A34;
+  --accent-on-primary: #0F1715;
+  --border-subtle: #2E3B38;
+  --status-success: #6CC4A1;
+  --status-success-bg: #1B332A;
+  --status-warning: #E8A856;
+  --status-warning-bg: #362815;
+  --status-danger: #E67575;
+  --status-danger-bg: #3A1F20;
+  --chart-1: #6FA896;
+  --chart-2: #4A7265;
+  --chart-3: #2B3835;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+.font-serif-display {
+  font-family: "Cormorant Garamond", Georgia, Cambria, "Times New Roman", serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.liquid-glass {
+  background-color: var(--bg-glass);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .liquid-glass {
+    background-color: var(--bg-surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* Focus ring jelas untuk aksesibilitas keyboard (U10) */
+:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+/* Target sentuh minimal 44x44px */
+.touch-target {
+  min-width: 44px;
+  min-height: 44px;
+}
