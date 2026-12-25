@@ -102,17 +102,22 @@ export function KeuanganScreen() {
 
   const handlePaymentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const effectiveBudgetId = payBudgetId || state.budgetItems[0]?.id || "";
+    if (!effectiveBudgetId) {
+      setPayError("Pilih atau buat pos biaya terlebih dahulu.");
+      return;
+    }
     const numeric = parseInt(payAmount, 10);
     if (!Number.isFinite(numeric) || numeric <= 0) {
       setPayError("Nominal harus berupa angka bulat positif.");
       return;
     }
-    const linkedBudget = state.budgetItems.find((b) => b.id === payBudgetId);
+    const linkedBudget = state.budgetItems.find((b) => b.id === effectiveBudgetId);
     const matchingInstallment = state.installments.find(
-      (i) => i.budgetItemId === payBudgetId && i.amount - i.paidAmount > 0
+      (i) => i.budgetItemId === effectiveBudgetId && i.amount - i.paidAmount > 0
     );
     const res = await recordPayment({
-      budgetItemId: payBudgetId,
+      budgetItemId: effectiveBudgetId,
       vendorId: linkedBudget?.vendorId ?? null,
       installmentId: matchingInstallment?.id ?? null,
       title: payTitle.trim() || `Pembayaran ${linkedBudget?.name ?? "acara"}`,
@@ -616,88 +621,106 @@ export function KeuanganScreen() {
       {/* Modal Catat Pembayaran */}
       {showPayModal && (
         <ModalDialog title="Catat Pembayaran" onClose={() => setShowPayModal(false)}>
-          <form onSubmit={handlePaymentSubmit} className="space-y-3">
-            <div>
-              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                Pos biaya / kontrak
-              </label>
-              <select
-                value={payBudgetId}
-                onChange={(e) => setPayBudgetId(e.target.value)}
-                className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+          {state.budgetItems.length === 0 ? (
+            <div className="space-y-4">
+              <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                Belum ada pos biaya pada anggaran. Buat minimal satu pos biaya terlebih dahulu (mis. Katering atau Venue) sebelum mencatat pembayaran.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowPayModal(false);
+                  setShowItemModal(true);
+                }}
+                className="w-full h-12 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] font-semibold text-sm"
               >
-                {state.budgetItems.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
+                + Buat Pos Biaya Pertama
+              </button>
             </div>
-            <div>
-              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                Keterangan pembayaran
-              </label>
-              <input
-                type="text"
-                required
-                value={payTitle}
-                onChange={(e) => setPayTitle(e.target.value)}
-                placeholder="Mis. Termin 2 Katering"
-                className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-2.5">
+          ) : (
+            <form onSubmit={handlePaymentSubmit} className="space-y-3">
               <div>
                 <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                  Nominal (Rp)
+                  Pos biaya / kontrak
                 </label>
-                <input
-                  type="number"
-                  min="1"
-                  required
-                  value={payAmount}
-                  onChange={(e) => setPayAmount(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm tabular-nums"
-                />
+                <select
+                  value={payBudgetId || state.budgetItems[0]?.id || ""}
+                  onChange={(e) => setPayBudgetId(e.target.value)}
+                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+                >
+                  {state.budgetItems.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                  Tanggal bayar
+                  Keterangan pembayaran
                 </label>
                 <input
-                  type="date"
+                  type="text"
                   required
-                  value={payDate}
-                  onChange={(e) => setPayDate(e.target.value)}
+                  value={payTitle}
+                  onChange={(e) => setPayTitle(e.target.value)}
+                  placeholder="Mis. Termin 2 Katering"
                   className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
                 />
               </div>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                Sumber dana
-              </label>
-              <select
-                value={paySource}
-                onChange={(e) => setPaySource(e.target.value as "savings" | "other")}
-                className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                    Nominal (Rp)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={payAmount}
+                    onChange={(e) => setPayAmount(e.target.value)}
+                    className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                    Tanggal bayar
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={payDate}
+                    onChange={(e) => setPayDate(e.target.value)}
+                    className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                  Sumber dana
+                </label>
+                <select
+                  value={paySource}
+                  onChange={(e) => setPaySource(e.target.value as "savings" | "other")}
+                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+                >
+                  <option value="savings">Tabungan Nikah (otomatis potong saldo)</option>
+                  <option value="other">Sumber dana lain (tidak memotong tabungan)</option>
+                </select>
+              </div>
+              {payError && (
+                <p role="alert" className="text-xs text-[var(--status-danger)] bg-[var(--status-danger-bg)] p-2.5 rounded-xl">
+                  {payError}
+                </p>
+              )}
+              <button
+                type="submit"
+                className="w-full h-12 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] font-semibold text-sm"
               >
-                <option value="savings">Tabungan Nikah (otomatis potong saldo)</option>
-                <option value="other">Sumber dana lain (tidak memotong tabungan)</option>
-              </select>
-            </div>
-            {payError && (
-              <p role="alert" className="text-xs text-[var(--status-danger)] bg-[var(--status-danger-bg)] p-2.5 rounded-xl">
-                {payError}
-              </p>
-            )}
-            <button
-              type="submit"
-              className="w-full h-12 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] font-semibold text-sm"
-            >
-              Simpan pembayaran
-            </button>
-          </form>
+                Simpan pembayaran
+              </button>
+            </form>
+          )}
         </ModalDialog>
       )}
 

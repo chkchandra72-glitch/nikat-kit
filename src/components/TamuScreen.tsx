@@ -368,7 +368,15 @@ export function TamuScreen() {
       {/* CTA Utama Tambah Tamu */}
       <button
         type="button"
-        onClick={() => setShowAddModal(true)}
+        onClick={() => {
+          const nextMap: Record<string, number> = {};
+          for (const ev of state.events) {
+            nextMap[ev.id] = ev.id === selectedEventId || state.events.length === 1 ? 2 : 0;
+          }
+          setGEventPax(nextMap);
+          setGError(null);
+          setShowAddModal(true);
+        }}
         className="w-full h-12 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] font-semibold text-sm flex items-center justify-center gap-2"
       >
         <Plus className="w-4 h-4" />

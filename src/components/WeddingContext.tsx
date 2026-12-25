@@ -743,7 +743,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
         .select("*")
         .single();
       if (error || !data) {
-        showToast("Gagal menyimpan tugas.");
+        showToast(`Gagal menyimpan tugas: ${error?.message ?? "unknown"}`);
         return;
       }
       setState((prev) => ({
@@ -1016,7 +1016,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
         .select("*")
         .single();
       if (error || !data) {
-        showToast("Gagal menyimpan dokumen.");
+        showToast(`Gagal menyimpan dokumen: ${error?.message ?? "unknown"}`);
         return;
       }
       setState((prev) => ({ ...prev, documents: [{ ...doc, id: data.id }, ...prev.documents] }));
@@ -1074,7 +1074,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
         .select("*")
         .single();
       if (error || !data) {
-        showToast("Gagal menyimpan kegiatan rundown.");
+        showToast(`Gagal menyimpan kegiatan rundown: ${error?.message ?? "unknown"}`);
         return;
       }
       setState((prev) => ({ ...prev, rundown: [...prev.rundown, { ...item, id: data.id }] }));
@@ -1112,7 +1112,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
         .select("*")
         .single();
       if (error || !data) {
-        showToast("Gagal menyimpan pos biaya.");
+        showToast(`Gagal menyimpan pos biaya: ${error?.message ?? "unknown"}`);
         return;
       }
       setState((prev) => ({ ...prev, budgetItems: [...prev.budgetItems, { ...item, id: data.id }] }));
@@ -1264,7 +1264,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
         .select("*")
         .single();
       if (error || !data) {
-        showToast("Gagal menyimpan vendor.");
+        showToast(`Gagal menyimpan vendor: ${error?.message ?? "unknown"}`);
         return;
       }
       setState((prev) => ({
@@ -1302,7 +1302,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
         .eq("id", vendor.id)
         .eq("wedding_id", weddingId);
       if (error) {
-        showToast("Gagal memperbarui vendor.");
+        showToast(`Gagal memperbarui vendor: ${error.message}`);
         return;
       }
     }

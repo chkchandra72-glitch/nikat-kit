@@ -46,20 +46,20 @@ export function PersiapanScreen() {
   const [taskTitle, setTaskTitle] = useState("");
   const [taskCategory, setTaskCategory] = useState("Umum");
   const [taskParty, setTaskParty] = useState<PartySide>("Bersama");
-  const [taskEventId, setTaskEventId] = useState(state.events[0]?.id ?? "ev-akad");
+  const [taskEventId, setTaskEventId] = useState(state.events[0]?.id ?? "");
   const [taskDue, setTaskDue] = useState("");
   const [taskNote, setTaskNote] = useState("");
   const [partyFilter, setPartyFilter] = useState<"all" | PartySide>("all");
 
   const [showDocModal, setShowDocModal] = useState(false);
   const [docTitle, setDocTitle] = useState("");
-  const [docEventId, setDocEventId] = useState(state.events[0]?.id ?? "ev-akad");
+  const [docEventId, setDocEventId] = useState(state.events[0]?.id ?? "");
   const [docParty, setDocParty] = useState<DocumentItem["party"]>("Bersama");
   const [docDue, setDocDue] = useState("");
   const [docNote, setDocNote] = useState("");
 
   const [showRundownModal, setShowRundownModal] = useState(false);
-  const [rdEventId, setRdEventId] = useState(state.events[0]?.id ?? "ev-akad");
+  const [rdEventId, setRdEventId] = useState(state.events[0]?.id ?? "");
   const [rdStart, setRdStart] = useState("08:30");
   const [rdEnd, setRdEnd] = useState("09:30");
   const [rdTitle, setRdTitle] = useState("");
@@ -319,7 +319,12 @@ export function PersiapanScreen() {
 
           <button
             type="button"
-            onClick={() => setShowTaskModal(true)}
+            onClick={() => {
+              setTaskEventId(
+                selectedEventFilter !== "all" ? selectedEventFilter : state.events[0]?.id ?? ""
+              );
+              setShowTaskModal(true);
+            }}
             className="w-full h-12 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] font-semibold text-sm flex items-center justify-center gap-2 shadow-sm"
           >
             <Plus className="w-4 h-4" />
@@ -402,7 +407,12 @@ export function PersiapanScreen() {
 
           <button
             type="button"
-            onClick={() => setShowDocModal(true)}
+            onClick={() => {
+              setDocEventId(
+                selectedEventFilter !== "all" ? selectedEventFilter : state.events[0]?.id ?? ""
+              );
+              setShowDocModal(true);
+            }}
             className="w-full h-12 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] font-semibold text-sm flex items-center justify-center gap-2"
           >
             <Plus className="w-4 h-4" />
