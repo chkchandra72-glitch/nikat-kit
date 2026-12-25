@@ -10,18 +10,21 @@ import {
   Gift,
   Image as ImageIcon,
   LogOut,
+  MapPin,
   Megaphone,
   Palette,
+  Pencil,
   Plus,
   RotateCcw,
   ShieldCheck,
   Smartphone,
   Store,
+  Trash2,
   WifiOff,
 } from "lucide-react";
 import { downloadFullArchiveZip } from "@/lib/export-utils";
 import { formatTanggalID } from "@/lib/format";
-import { ThemeName } from "@/lib/types";
+import { ThemeName, WeddingEvent } from "@/lib/types";
 import { MoodboardScreen } from "./MoodboardScreen";
 import { ModalDialog } from "./PersiapanScreen";
 import { CatatanScreen, SeserahanScreen } from "./SecondaryModules";
@@ -37,8 +40,10 @@ export function LainnyaScreen() {
     setSubView,
     setTheme,
     updateHeroCustomization,
-    updateEventDate,
+    updateWeddingProfile,
     addEvent,
+    updateEvent,
+    deleteEvent,
     setSimulatedToday,
     toggleLicenseSuspend,
     publishAdminAnnouncement,
@@ -53,12 +58,21 @@ export function LainnyaScreen() {
   const [zipBusy, setZipBusy] = useState(false);
   const [zipFailedImages, setZipFailedImages] = useState<string[]>([]);
 
-  // Event add modal
+  // Event add / edit modals
   const [showAddEvent, setShowAddEvent] = useState(false);
   const [evName, setEvName] = useState("");
   const [evDate, setEvDate] = useState("");
   const [evTime, setEvTime] = useState("10:00");
+  const [evTz, setEvTz] = useState("WIB");
   const [evLoc, setEvLoc] = useState("");
+  const [editingEvent, setEditingEvent] = useState<WeddingEvent | null>(null);
+
+  // Wedding profile drafts
+  const [profCouple, setProfCouple] = useState(state.coupleName);
+  const [profCap, setProfCap] = useState(String(state.budgetCap));
+  const [profGuests, setProfGuests] = useState(String(state.targetGuestCount));
+  const [profPrimaryEv, setProfPrimaryEv] = useState(state.primaryEventId);
+  const [profSyncedKey, setProfSyncedKey] = useState("");
 
   // Admin sim announcement
   const [annTitle, setAnnTitle] = useState("");
@@ -180,42 +194,175 @@ export function LainnyaScreen() {
   }
 
   if (subView === "acara") {
+    const syncKey = `${state.coupleName}-${state.budgetCap}-${state.targetGuestCount}-${state.primaryEventId}`;
+    if (profSyncedKey !== syncKey) {
+      setProfCouple(state.coupleName);
+      setProfCap(String(state.budgetCap));
+      setProfGuests(String(state.targetGuestCount));
+      setProfPrimaryEv(state.primaryEventId);
+      setProfSyncedKey(syncKey);
+    }
+
     return (
       <div className="space-y-4">
-        <SubHeader title="Kelola Acara" onBack={() => setSubView("main")} />
-        <p className="text-xs text-[var(--text-secondary)]">
-          Mengubah tanggal acara akan otomatis menggeser tugas template yang belum selesai & belum diubah manual (F03, U05).
-        </p>
-        <div className="space-y-3">
-          {state.events.map((ev) => (
-            <div
-              key={ev.id}
-              className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-2.5"
+        <SubHeader title="Profil & Acara Pernikahan" onBack={() => setSubView("main")} />
+
+        {/* Profil Pasangan, Pagu & Target Tamu */}
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold">Profil & Target Pernikahan</h2>
+            <button
+              type="button"
+              onClick={() => setSubView("tema")}
+              className="text-xs font-medium text-[var(--accent-primary)] underline"
             >
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold">
-                  {ev.name}
-                  {ev.id === state.primaryEventId && (
-                    <span className="ml-2 text-[10px] px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-primary)]">
-                      Acara Utama
-                    </span>
-                  )}
-                </h2>
-                <span className="text-xs text-[var(--text-secondary)]">{ev.timezone}</span>
-              </div>
-              <p className="text-xs text-[var(--text-secondary)]">{ev.location || "Lokasi belum diisi"}</p>
-              <div className="flex items-center gap-2">
-                <label className="text-xs text-[var(--text-secondary)] shrink-0">Tanggal:</label>
+              Atur tema & warna
+            </button>
+          </div>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              await updateWeddingProfile({
+                coupleName: profCouple.trim() || state.coupleName,
+                budgetCap: Math.max(0, parseInt(profCap, 10) || 0),
+                targetGuestCount: Math.max(0, parseInt(profGuests, 10) || 0),
+                primaryEventId: profPrimaryEv,
+              });
+            }}
+            className="space-y-3"
+          >
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                Nama pasangan
+              </label>
+              <input
+                type="text"
+                required
+                value={profCouple}
+                onChange={(e) => setProfCouple(e.target.value)}
+                placeholder="Mis. Rani & Dimas"
+                className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                  Pagu anggaran (Rp)
+                </label>
                 <input
-                  type="date"
-                  value={ev.date}
-                  onChange={(e) => updateEventDate(ev.id, e.target.value)}
-                  className="flex-1 h-10 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs"
+                  type="number"
+                  min="0"
+                  value={profCap}
+                  onChange={(e) => setProfCap(e.target.value)}
+                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                  Target jumlah orang
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={profGuests}
+                  onChange={(e) => setProfGuests(e.target.value)}
+                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm tabular-nums"
                 />
               </div>
             </div>
-          ))}
-        </div>
+
+            {state.events.length > 0 && (
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                  Acara utama untuk hitung mundur Beranda
+                </label>
+                <select
+                  value={profPrimaryEv}
+                  onChange={(e) => setProfPrimaryEv(e.target.value)}
+                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+                >
+                  {state.events.map((ev) => (
+                    <option key={ev.id} value={ev.id}>
+                      {ev.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="w-full h-11 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] text-xs font-semibold"
+            >
+              Simpan profil pernikahan
+            </button>
+          </form>
+        </section>
+
+        {/* Daftar Acara (Edit Nama, Tanggal, Jam, Lokasi) */}
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-sm font-semibold">Rangkaian Acara ({state.events.length})</h2>
+            <span className="text-[11px] text-[var(--text-secondary)]">
+              Ubah tanggal menggeser tugas template otomatis
+            </span>
+          </div>
+
+          <div className="space-y-3">
+            {state.events.map((ev) => (
+              <div
+                key={ev.id}
+                className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-2"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-sm font-semibold">{ev.name}</h3>
+                      {ev.id === state.primaryEventId && (
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-primary)] font-semibold">
+                          Acara Utama
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-[var(--text-secondary)] mt-1">
+                      {ev.date ? formatTanggalID(ev.date) : "Tanggal belum diatur"} · {ev.time || "09:00"} {ev.timezone}
+                    </p>
+                    <p className="text-xs text-[var(--text-secondary)] flex items-center gap-1 mt-0.5">
+                      <MapPin className="w-3.5 h-3.5 shrink-0 text-[var(--accent-primary)]" />
+                      <span>{ev.location || "Lokasi belum diatur"}</span>
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setEditingEvent({ ...ev })}
+                      aria-label={`Ubah acara ${ev.name}`}
+                      className="px-3 h-9 rounded-xl border border-[var(--border-subtle)] text-xs font-medium flex items-center gap-1.5 hover:bg-[var(--bg-subtle)]"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      <span>Ubah</span>
+                    </button>
+                    {state.events.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (window.confirm(`Hapus acara "${ev.name}" beserta tugas terkait?`)) {
+                            deleteEvent(ev.id);
+                          }
+                        }}
+                        aria-label={`Hapus acara ${ev.name}`}
+                        className="w-9 h-9 rounded-xl flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--status-danger)]"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
 
         {demoModeAllowed && !isLiveSupabase && (
           <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-2">
@@ -243,17 +390,120 @@ export function LainnyaScreen() {
           <span>Tambah acara lain</span>
         </button>
 
+        {/* Modal Edit Acara Lengkap */}
+        {editingEvent && (
+          <ModalDialog title={`Ubah ${editingEvent.name}`} onClose={() => setEditingEvent(null)}>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!editingEvent.name.trim()) return;
+                await updateEvent({
+                  ...editingEvent,
+                  name: editingEvent.name.trim(),
+                  location: editingEvent.location.trim(),
+                });
+                setEditingEvent(null);
+              }}
+              className="space-y-3"
+            >
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                  Nama acara
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editingEvent.name}
+                  onChange={(e) => setEditingEvent({ ...editingEvent, name: e.target.value })}
+                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+                />
+              </div>
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-medium text-[var(--text-secondary)]">
+                    Tanggal acara
+                  </label>
+                  {editingEvent.date && (
+                    <button
+                      type="button"
+                      onClick={() => setEditingEvent({ ...editingEvent, date: "" })}
+                      className="text-[11px] text-[var(--accent-primary)] underline"
+                    >
+                      Kosongkan (belum pasti)
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="date"
+                  value={editingEvent.date}
+                  onChange={(e) => setEditingEvent({ ...editingEvent, date: e.target.value })}
+                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                    Waktu mulai
+                  </label>
+                  <input
+                    type="time"
+                    value={editingEvent.time}
+                    onChange={(e) => setEditingEvent({ ...editingEvent, time: e.target.value })}
+                    className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                    Zona waktu
+                  </label>
+                  <select
+                    value={editingEvent.timezone}
+                    onChange={(e) =>
+                      setEditingEvent({ ...editingEvent, timezone: e.target.value })
+                    }
+                    className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+                  >
+                    <option value="WIB">WIB</option>
+                    <option value="WITA">WITA</option>
+                    <option value="WIT">WIT</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                  Lokasi acara
+                </label>
+                <input
+                  type="text"
+                  placeholder="Mis. Pendopo Taman Aruna, Sleman"
+                  value={editingEvent.location}
+                  onChange={(e) =>
+                    setEditingEvent({ ...editingEvent, location: e.target.value })
+                  }
+                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                className="w-full h-12 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] font-semibold text-sm"
+              >
+                Simpan perubahan acara
+              </button>
+            </form>
+          </ModalDialog>
+        )}
+
         {showAddEvent && (
           <ModalDialog title="Tambah Acara" onClose={() => setShowAddEvent(false)}>
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
                 if (!evName.trim()) return;
-                addEvent({
+                await addEvent({
                   name: evName.trim(),
                   date: evDate,
                   time: evTime,
-                  timezone: "WIB",
+                  timezone: evTz,
                   location: evLoc.trim() || "Lokasi menyusul",
                 });
                 setEvName("");
@@ -266,28 +516,37 @@ export function LainnyaScreen() {
               <input
                 type="text"
                 required
-                placeholder="Nama acara (mis. Lamaran / Unduh Mantu)"
+                placeholder="Nama acara (mis. Lamaran / Resepsi / Unduh Mantu)"
                 value={evName}
                 onChange={(e) => setEvName(e.target.value)}
                 className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
               />
+              <input
+                type="date"
+                value={evDate}
+                onChange={(e) => setEvDate(e.target.value)}
+                className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+              />
               <div className="grid grid-cols-2 gap-2.5">
-                <input
-                  type="date"
-                  value={evDate}
-                  onChange={(e) => setEvDate(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
-                />
                 <input
                   type="time"
                   value={evTime}
                   onChange={(e) => setEvTime(e.target.value)}
                   className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
                 />
+                <select
+                  value={evTz}
+                  onChange={(e) => setEvTz(e.target.value)}
+                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+                >
+                  <option value="WIB">WIB</option>
+                  <option value="WITA">WITA</option>
+                  <option value="WIT">WIT</option>
+                </select>
               </div>
               <input
                 type="text"
-                placeholder="Lokasi"
+                placeholder="Lokasi acara"
                 value={evLoc}
                 onChange={(e) => setEvLoc(e.target.value)}
                 className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
@@ -447,11 +706,11 @@ export function LainnyaScreen() {
     desc: string;
     icon: React.ComponentType<{ className?: string }>;
   }[] = [
+    { id: "acara", title: "Profil & acara pernikahan", desc: `${state.coupleName} · ${state.events.length} acara`, icon: Calendar },
     { id: "vendor", title: "Vendor saya", desc: `${state.vendors.filter((v) => !v.archived).length} vendor aktif`, icon: Store },
     { id: "seserahan", title: "Seserahan", desc: `${state.gifts.length} barang tercatat`, icon: Gift },
     { id: "moodboard", title: "Moodboard", desc: `${state.inspirations.length} inspirasi tersimpan`, icon: ImageIcon },
     { id: "catatan", title: "Catatan diskusi", desc: `${state.notes.length} catatan`, icon: FileText },
-    { id: "acara", title: "Kelola acara & tanggal", desc: `${state.events.length} acara · Utama: ${formatTanggalID(state.events[0]?.date ?? "")}`, icon: Calendar },
     { id: "tema", title: "Tema aplikasi", desc: state.theme === "ivory-sage" ? "Ivory Sage" : state.theme === "rose" ? "Rose" : "Midnight", icon: Palette },
     { id: "perangkat", title: "Perangkat & unduh ZIP", desc: `${state.sessions.length} dari 2 slot aktif`, icon: Smartphone },
     ...(demoModeAllowed && !isLiveSupabase

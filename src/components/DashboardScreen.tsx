@@ -193,9 +193,14 @@ export function DashboardScreen() {
 
           <div className="mt-2">
             {primaryEvent?.date ? (
-              <p className={`text-sm font-medium ${heroSubTextClass}`}>
+              <button
+                type="button"
+                onClick={() => navigateToLainnyaSub("acara")}
+                className={`text-left text-sm font-medium hover:underline ${heroSubTextClass}`}
+              >
                 {formatTanggalLengkapID(primaryEvent.date)}
-              </p>
+                {primaryEvent.location ? ` · ${primaryEvent.location}` : ""}
+              </button>
             ) : (
               <button
                 type="button"
@@ -207,7 +212,7 @@ export function DashboardScreen() {
                 }`}
               >
                 <Calendar className="w-3.5 h-3.5" />
-                Atur tanggal acara
+                Atur tanggal & lokasi acara
               </button>
             )}
           </div>
@@ -557,6 +562,17 @@ export function DashboardScreen() {
               className="w-full h-12 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] font-semibold text-sm"
             >
               Simpan tampilan
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setShowHeroEditModal(false);
+                navigateToLainnyaSub("acara");
+              }}
+              className="w-full text-center text-xs font-medium text-[var(--accent-primary)] underline py-1"
+            >
+              Ubah tanggal, jam, lokasi, pagu & acara lainnya →
             </button>
           </form>
         </ModalDialog>

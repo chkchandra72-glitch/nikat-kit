@@ -98,6 +98,12 @@ interface WeddingContextValue {
     heroBgColor?: string;
     heroMotif?: HeroMotif;
   }) => Promise<void>;
+  updateWeddingProfile: (payload: {
+    coupleName: string;
+    budgetCap: number;
+    targetGuestCount: number;
+    primaryEventId: string;
+  }) => Promise<void>;
   setActivePlan: (plan: "A" | "B") => Promise<void>;
   setBudgetCap: (cap: number) => Promise<void>;
   setSimulatedToday: (dateIso: string) => void;
@@ -109,6 +115,7 @@ interface WeddingContextValue {
   updateEventDate: (eventId: string, newDate: string) => Promise<void>;
   addEvent: (ev: Omit<WeddingEvent, "id">) => Promise<void>;
   updateEvent: (ev: WeddingEvent) => Promise<void>;
+  deleteEvent: (eventId: string) => Promise<void>;
   dismissAnnouncement: (id: string) => Promise<void>;
 
   addDocument: (doc: Omit<DocumentItem, "id">) => Promise<void>;
@@ -554,6 +561,34 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
     showToast("Tersimpan");
   };
 
+  const updateWeddingProfile: WeddingContextValue["updateWeddingProfile"] = async (payload) => {
+    if (isLiveSupabase && weddingId) {
+      const supabase = createBrowserSupabaseClient();
+      const { error } = await supabase
+        .from("weddings")
+        .update({
+          couple_name: payload.coupleName,
+          budget_cap: payload.budgetCap,
+          target_guest_count: payload.targetGuestCount,
+          primary_event_id: payload.primaryEventId || null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", weddingId);
+      if (error) {
+        showToast("Gagal menyimpan profil pernikahan.");
+        return;
+      }
+    }
+    setState((prev) => ({
+      ...prev,
+      coupleName: payload.coupleName,
+      budgetCap: payload.budgetCap,
+      targetGuestCount: payload.targetGuestCount,
+      primaryEventId: payload.primaryEventId || prev.primaryEventId,
+    }));
+    showToast("Profil pernikahan tersimpan");
+  };
+
   const setActivePlan = async (activePlan: "A" | "B") => {
     if (isLiveSupabase && weddingId) {
       const supabase = createBrowserSupabaseClient();
@@ -804,24 +839,86 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateEvent = async (ev: WeddingEvent) => {
-    await updateEventDate(ev.id, ev.date);
+    const prevEv = state.events.find((item) => item.id === ev.id);
+    const dateChanged = prevEv ? prevEv.date !== ev.date : false;
+
+    const updatedTasks = dateChanged
+      ? state.tasks.map((t) => {
+          if (t.eventId !== ev.id) return t;
+          if (t.completed || t.manualOverride || !t.isTemplate || t.offsetDays === null) {
+            return t;
+          }
+          const shiftedDate = ev.date ? addDays(ev.date, t.offsetDays) : "";
+          const isPast = Boolean(shiftedDate && state.simulatedToday && shiftedDate < state.simulatedToday);
+          return { ...t, dueDate: shiftedDate, needsReview: isPast };
+        })
+      : state.tasks;
+
     if (isLiveSupabase && weddingId) {
       const supabase = createBrowserSupabaseClient();
-      await supabase
+      const { error } = await supabase
         .from("events")
         .update({
           name: ev.name,
+          event_date: ev.date || null,
           event_time: ev.time,
           timezone: ev.timezone,
           location: ev.location,
         })
         .eq("id", ev.id)
         .eq("wedding_id", weddingId);
+      if (error) {
+        showToast("Gagal memperbarui detail acara.");
+        return;
+      }
+      if (dateChanged) {
+        const changed = updatedTasks.filter((t, idx) => t !== state.tasks[idx]);
+        for (const ct of changed) {
+          await supabase
+            .from("tasks")
+            .update({ due_date: ct.dueDate || null, needs_review: ct.needsReview })
+            .eq("id", ct.id);
+        }
+      }
     }
+
     setState((prev) => ({
       ...prev,
       events: prev.events.map((item) => (item.id === ev.id ? ev : item)),
+      tasks: updatedTasks,
     }));
+    showToast("Detail acara tersimpan");
+  };
+
+  const deleteEvent = async (eventId: string) => {
+    if (state.events.length <= 1) {
+      showToast("Minimal harus ada 1 acara.");
+      return;
+    }
+    if (isLiveSupabase && weddingId) {
+      const supabase = createBrowserSupabaseClient();
+      const { error } = await supabase
+        .from("events")
+        .delete()
+        .eq("id", eventId)
+        .eq("wedding_id", weddingId);
+      if (error) {
+        showToast("Gagal menghapus acara.");
+        return;
+      }
+    }
+    setState((prev) => {
+      const remaining = prev.events.filter((e) => e.id !== eventId);
+      const nextPrimary =
+        prev.primaryEventId === eventId ? remaining[0]?.id ?? "" : prev.primaryEventId;
+      return {
+        ...prev,
+        events: remaining,
+        primaryEventId: nextPrimary,
+        tasks: prev.tasks.filter((t) => t.eventId !== eventId),
+      };
+    });
+    showToast("Acara dihapus");
   };
 
   const dismissAnnouncement = async (id: string) => {
@@ -1560,6 +1657,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
         refreshFromServer,
         setTheme,
         updateHeroCustomization,
+        updateWeddingProfile,
         setActivePlan,
         setBudgetCap,
         setSimulatedToday,
@@ -1570,6 +1668,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
         updateEventDate,
         addEvent,
         updateEvent,
+        deleteEvent,
         dismissAnnouncement,
         addDocument,
         updateDocumentStatus,
