@@ -65,6 +65,8 @@ CREATE TABLE IF NOT EXISTS public.weddings (
   theme TEXT NOT NULL DEFAULT 'ivory-sage' CHECK (theme IN ('ivory-sage', 'rose', 'midnight')),
   hero_bg_color TEXT NOT NULL DEFAULT '#E2EBE3',
   hero_motif TEXT NOT NULL DEFAULT 'leaf' CHECK (hero_motif IN ('leaf', 'floral', 'none')),
+  hero_image_path TEXT,
+  profile_image_path TEXT,
   primary_event_id UUID,
   target_guest_count INT NOT NULL DEFAULT 0 CHECK (target_guest_count >= 0),
   savings_target BIGINT NOT NULL DEFAULT 0 CHECK (savings_target >= 0),
@@ -99,6 +101,7 @@ CREATE TABLE IF NOT EXISTS public.tasks (
   offset_days INT,
   title TEXT NOT NULL,
   category TEXT NOT NULL DEFAULT 'Umum',
+  party TEXT NOT NULL DEFAULT 'Bersama' CHECK (party IN ('Bersama', 'Pria', 'Wanita')),
   due_date DATE,
   manual_override BOOLEAN NOT NULL DEFAULT false,
   needs_review BOOLEAN NOT NULL DEFAULT false,
@@ -148,7 +151,10 @@ CREATE TABLE IF NOT EXISTS public.vendors (
   link TEXT NOT NULL DEFAULT '',
   event_id TEXT NOT NULL DEFAULT 'shared',
   status TEXT NOT NULL DEFAULT 'Penjajakan' CHECK (status IN ('Penjajakan', 'Deal', 'Batal')),
+  quoted_amount BIGINT CHECK (quoted_amount IS NULL OR quoted_amount >= 0),
   deal_amount BIGINT CHECK (deal_amount IS NULL OR deal_amount >= 0),
+  pros TEXT NOT NULL DEFAULT '',
+  cons TEXT NOT NULL DEFAULT '',
   image_path TEXT,
   archived BOOLEAN NOT NULL DEFAULT false,
   note TEXT NOT NULL DEFAULT '',
@@ -268,6 +274,17 @@ CREATE TABLE IF NOT EXISTS public.inspirations (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS public.committee_members (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  wedding_id UUID NOT NULL REFERENCES public.weddings(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  role TEXT NOT NULL,
+  event_id TEXT NOT NULL DEFAULT 'shared',
+  phone TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS public.announcements (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   title TEXT NOT NULL,
@@ -357,6 +374,7 @@ ALTER TABLE public.guest_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.gifts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.inspirations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.committee_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.announcements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.announcement_dismissals ENABLE ROW LEVEL SECURITY;
 
@@ -460,6 +478,11 @@ CREATE POLICY "notes_owner_active" ON public.notes
   WITH CHECK (public.has_active_planner_access(wedding_id));
 
 CREATE POLICY "inspirations_owner_active" ON public.inspirations
+  FOR ALL TO authenticated
+  USING (public.has_active_planner_access(wedding_id))
+  WITH CHECK (public.has_active_planner_access(wedding_id));
+
+CREATE POLICY "committee_members_owner_active" ON public.committee_members
   FOR ALL TO authenticated
   USING (public.has_active_planner_access(wedding_id))
   WITH CHECK (public.has_active_planner_access(wedding_id));
