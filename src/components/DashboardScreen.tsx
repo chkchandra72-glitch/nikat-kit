@@ -143,12 +143,13 @@ export function DashboardScreen() {
           </button>
           <button
             type="button"
-            onClick={() => navigateToLainnyaSub("perangkat")}
-            aria-label="Profil akun dan perangkat"
+            onClick={() => navigateToLainnyaSub("acara")}
+            aria-label="Profil pernikahan dan foto pasangan"
+            title="Profil & Acara Pernikahan"
             className="w-9 h-9 rounded-full overflow-hidden border border-[var(--border-subtle)] bg-[var(--accent-soft)] flex items-center justify-center shrink-0"
           >
             <img
-              src="/images/login-couple.jpg"
+              src={state.profileImageUrl || "/images/login-couple.jpg"}
               alt={state.coupleName}
               className="w-full h-full object-cover"
             />

@@ -14,16 +14,20 @@ import {
   Megaphone,
   Palette,
   Pencil,
+  Phone,
   Plus,
   RotateCcw,
   ShieldCheck,
   Smartphone,
   Store,
   Trash2,
+  Upload,
+  UsersRound,
   WifiOff,
 } from "lucide-react";
 import { downloadFullArchiveZip } from "@/lib/export-utils";
 import { formatTanggalID } from "@/lib/format";
+import { compressImageAndStripExif } from "@/lib/image-utils";
 import { ThemeName, WeddingEvent } from "@/lib/types";
 import { MoodboardScreen } from "./MoodboardScreen";
 import { ModalDialog } from "./PersiapanScreen";
@@ -41,6 +45,9 @@ export function LainnyaScreen() {
     setTheme,
     updateHeroCustomization,
     updateWeddingProfile,
+    updateProfilePhoto,
+    addCommitteeMember,
+    deleteCommitteeMember,
     addEvent,
     updateEvent,
     deleteEvent,
@@ -73,6 +80,16 @@ export function LainnyaScreen() {
   const [profGuests, setProfGuests] = useState(String(state.targetGuestCount));
   const [profPrimaryEv, setProfPrimaryEv] = useState(state.primaryEventId);
   const [profSyncedKey, setProfSyncedKey] = useState("");
+  const [photoBusy, setPhotoBusy] = useState(false);
+
+  // Panitia modal state
+  const [panitiaFilter, setPanitiaFilter] = useState("all");
+  const [showPanitiaModal, setShowPanitiaModal] = useState(false);
+  const [panName, setPanName] = useState("");
+  const [panRole, setPanRole] = useState("");
+  const [panEventId, setPanEventId] = useState("shared");
+  const [panPhone, setPanPhone] = useState("");
+  const [panNote, setPanNote] = useState("");
 
   // Admin sim announcement
   const [annTitle, setAnnTitle] = useState("");
@@ -82,6 +99,167 @@ export function LainnyaScreen() {
   if (subView === "moodboard") return <MoodboardScreen />;
   if (subView === "seserahan") return <SeserahanScreen />;
   if (subView === "catatan") return <CatatanScreen />;
+
+  if (subView === "panitia") {
+    const filteredCommittee = state.committee.filter(
+      (c) => panitiaFilter === "all" || c.eventId === panitiaFilter || c.eventId === "shared"
+    );
+    return (
+      <div className="space-y-4">
+        <SubHeader title="Susunan Panitia" onBack={() => setSubView("main")} />
+
+        <div className="rounded-xl bg-[var(--bg-subtle)] px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
+          Catatan internal peran keluarga & koordinator lapangan milik pasangan (tidak membuat akun akses pihak luar).
+        </div>
+
+        <select
+          aria-label="Filter acara panitia"
+          value={panitiaFilter}
+          onChange={(e) => setPanitiaFilter(e.target.value)}
+          className="w-full h-11 px-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm font-medium"
+        >
+          <option value="all">Semua acara</option>
+          {state.events.map((ev) => (
+            <option key={ev.id} value={ev.id}>
+              {ev.name}
+            </option>
+          ))}
+        </select>
+
+        {filteredCommittee.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-[var(--border-subtle)] p-6 text-center text-sm text-[var(--text-secondary)]">
+            Belum ada panitia tercatat untuk acara ini.
+          </div>
+        ) : (
+          <ul className="space-y-2.5">
+            {filteredCommittee.map((member) => {
+              const evName =
+                member.eventId === "shared"
+                  ? "Semua acara"
+                  : state.events.find((e) => e.id === member.eventId)?.name ?? "Acara";
+              return (
+                <li
+                  key={member.id}
+                  className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 flex items-start justify-between gap-3"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold">{member.name}</span>
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--accent-soft)] text-[var(--accent-primary)]">
+                        {member.role}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[var(--text-secondary)]">{evName}</p>
+                    {member.phone && (
+                      <p className="text-xs text-[var(--text-secondary)] flex items-center gap-1.5">
+                        <Phone className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                        <span>{member.phone}</span>
+                      </p>
+                    )}
+                    {member.note && (
+                      <p className="text-xs text-[var(--text-secondary)]">{member.note}</p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => deleteCommitteeMember(member.id)}
+                    aria-label={`Hapus ${member.name}`}
+                    className="w-10 h-10 rounded-lg flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--status-danger)] shrink-0"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setShowPanitiaModal(true)}
+          className="w-full h-12 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] font-semibold text-sm flex items-center justify-center gap-2"
+        >
+          <Plus className="w-4 h-4" />
+          <span>Tambah panitia</span>
+        </button>
+
+        {showPanitiaModal && (
+          <ModalDialog title="Tambah Anggota Panitia" onClose={() => setShowPanitiaModal(false)}>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!panName.trim() || !panRole.trim()) return;
+                await addCommitteeMember({
+                  name: panName.trim(),
+                  role: panRole.trim(),
+                  eventId: panEventId,
+                  phone: panPhone.trim(),
+                  note: panNote.trim(),
+                });
+                setPanName("");
+                setPanRole("");
+                setPanPhone("");
+                setPanNote("");
+                setShowPanitiaModal(false);
+              }}
+              className="space-y-3"
+            >
+              <input
+                type="text"
+                required
+                placeholder="Nama panitia / koordinator"
+                value={panName}
+                onChange={(e) => setPanName(e.target.value)}
+                className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+              />
+              <input
+                type="text"
+                required
+                placeholder="Peran (mis. MC, PIC Konsumsi, Penerima Tamu)"
+                value={panRole}
+                onChange={(e) => setPanRole(e.target.value)}
+                className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+              />
+              <div className="grid grid-cols-2 gap-2.5">
+                <select
+                  value={panEventId}
+                  onChange={(e) => setPanEventId(e.target.value)}
+                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+                >
+                  <option value="shared">Semua acara</option>
+                  {state.events.map((ev) => (
+                    <option key={ev.id} value={ev.id}>
+                      {ev.name}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="tel"
+                  placeholder="No. kontak (opsional)"
+                  value={panPhone}
+                  onChange={(e) => setPanPhone(e.target.value)}
+                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+                />
+              </div>
+              <textarea
+                rows={2}
+                placeholder="Catatan tugas (opsional)"
+                value={panNote}
+                onChange={(e) => setPanNote(e.target.value)}
+                className="w-full p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+              />
+              <button
+                type="submit"
+                className="w-full h-12 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] font-semibold text-sm"
+              >
+                Simpan panitia
+              </button>
+            </form>
+          </ModalDialog>
+        )}
+      </div>
+    );
+  }
 
   if (subView === "tema") {
     const themes: { id: ThemeName; name: string; desc: string; bg: string; accent: string; text: string }[] = [
@@ -206,6 +384,65 @@ export function LainnyaScreen() {
     return (
       <div className="space-y-4">
         <SubHeader title="Profil & Acara Pernikahan" onBack={() => setSubView("main")} />
+
+        {/* Foto Profil Pasangan (F33) */}
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <img
+              src={state.profileImageUrl || "/images/login-couple.jpg"}
+              alt={state.coupleName}
+              className="w-14 h-14 rounded-full object-cover border border-[var(--border-subtle)] shrink-0"
+            />
+            <div className="min-w-0">
+              <h2 className="text-sm font-semibold">Foto profil pasangan</h2>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Maks. 500 KB, tersimpan privat dan tampil di avatar Beranda.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-col gap-1.5 shrink-0">
+            <label className="px-3 h-9 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
+              <Upload className="w-3.5 h-3.5" />
+              <span>{photoBusy ? "Mengunggah..." : "Unggah"}</span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                disabled={photoBusy}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  setPhotoBusy(true);
+                  try {
+                    const compressed = await compressImageAndStripExif(file, 500 * 1024);
+                    const dataUrl = await new Promise<string>((resolve) => {
+                      const reader = new FileReader();
+                      reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
+                      reader.readAsDataURL(compressed.blob);
+                    });
+                    const res = await updateProfilePhoto(compressed.blob, dataUrl);
+                    if (!res.ok) showToast(res.error || "Gagal mengganti foto profil.");
+                  } catch (err) {
+                    showToast(err instanceof Error ? err.message : "Gagal memproses foto.");
+                  } finally {
+                    setPhotoBusy(false);
+                    e.target.value = "";
+                  }
+                }}
+                className="sr-only"
+              />
+            </label>
+            {state.profileImageUrl && (
+              <button
+                type="button"
+                disabled={photoBusy}
+                onClick={() => updateProfilePhoto(null)}
+                className="text-[11px] text-[var(--status-danger)] underline"
+              >
+                Reset foto
+              </button>
+            )}
+          </div>
+        </section>
 
         {/* Profil Pasangan, Pagu & Target Tamu */}
         <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
@@ -707,6 +944,7 @@ export function LainnyaScreen() {
     icon: React.ComponentType<{ className?: string }>;
   }[] = [
     { id: "acara", title: "Profil & acara pernikahan", desc: `${state.coupleName} · ${state.events.length} acara`, icon: Calendar },
+    { id: "panitia", title: "Susunan panitia", desc: `${state.committee.length} koordinator tercatat`, icon: UsersRound },
     { id: "vendor", title: "Vendor saya", desc: `${state.vendors.filter((v) => !v.archived).length} vendor aktif`, icon: Store },
     { id: "seserahan", title: "Seserahan", desc: `${state.gifts.length} barang tercatat`, icon: Gift },
     { id: "moodboard", title: "Moodboard", desc: `${state.inspirations.length} inspirasi tersimpan`, icon: ImageIcon },

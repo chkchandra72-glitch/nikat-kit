@@ -14,6 +14,7 @@ import {
 import {
   ActiveTab,
   BudgetItem,
+  CommitteeMember,
   DeviceSession,
   DocumentItem,
   GiftItem,
@@ -104,6 +105,7 @@ interface WeddingContextValue {
     targetGuestCount: number;
     primaryEventId: string;
   }) => Promise<void>;
+  updateProfilePhoto: (uploadBlob: Blob | null, previewDataUrl?: string) => Promise<{ ok: boolean; error?: string }>;
   setActivePlan: (plan: "A" | "B") => Promise<void>;
   setBudgetCap: (cap: number) => Promise<void>;
   setSimulatedToday: (dateIso: string) => void;
@@ -167,6 +169,9 @@ interface WeddingContextValue {
     item: Omit<InspirationItem, "id"> & { uploadBlob?: Blob }
   ) => Promise<{ ok: boolean; error?: string }>;
   deleteInspiration: (id: string) => Promise<void>;
+
+  addCommitteeMember: (member: Omit<CommitteeMember, "id">) => Promise<void>;
+  deleteCommitteeMember: (id: string) => Promise<void>;
 
   // Demo-only admin sim
   toggleLicenseSuspend: (suspend: boolean) => void;
@@ -589,6 +594,63 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
     showToast("Profil pernikahan tersimpan");
   };
 
+  const updateProfilePhoto: WeddingContextValue["updateProfilePhoto"] = async (
+    uploadBlob,
+    previewDataUrl
+  ) => {
+    if (isLiveSupabase && weddingId && userId) {
+      const supabase = createBrowserSupabaseClient();
+      const prevUrl = state.profileImageUrl;
+      const prevPath = prevUrl?.startsWith("/api/media/") ? prevUrl.replace("/api/media/", "") : null;
+
+      if (!uploadBlob) {
+        const { error } = await supabase
+          .from("weddings")
+          .update({ profile_image_path: null, updated_at: new Date().toISOString() })
+          .eq("id", weddingId);
+        if (error) return { ok: false, error: "Gagal menghapus foto profil." };
+        if (prevPath) {
+          await supabase.storage.from("wedding-media").remove([prevPath]);
+        }
+        setState((prev) => ({ ...prev, profileImageUrl: undefined }));
+        showToast("Foto profil dikembalikan ke default");
+        return { ok: true };
+      }
+
+      const newPath = `${userId}/profile-${Date.now()}.jpg`;
+      const { error: upErr } = await supabase.storage
+        .from("wedding-media")
+        .upload(newPath, uploadBlob, { contentType: "image/jpeg", upsert: false });
+      if (upErr) {
+        return { ok: false, error: "Gagal mengunggah foto profil ke penyimpanan privat." };
+      }
+
+      const { error: updErr } = await supabase
+        .from("weddings")
+        .update({ profile_image_path: newPath, updated_at: new Date().toISOString() })
+        .eq("id", weddingId);
+      if (updErr) {
+        await supabase.storage.from("wedding-media").remove([newPath]);
+        return { ok: false, error: "Gagal menyimpan path foto profil." };
+      }
+
+      if (prevPath) {
+        await supabase.storage.from("wedding-media").remove([prevPath]);
+      }
+
+      setState((prev) => ({ ...prev, profileImageUrl: `/api/media/${newPath}` }));
+      showToast("Foto profil tersimpan");
+      return { ok: true };
+    }
+
+    setState((prev) => ({
+      ...prev,
+      profileImageUrl: uploadBlob ? previewDataUrl : undefined,
+    }));
+    showToast(uploadBlob ? "Foto profil tersimpan" : "Foto profil dikembalikan ke default");
+    return { ok: true };
+  };
+
   const setActivePlan = async (activePlan: "A" | "B") => {
     if (isLiveSupabase && weddingId) {
       const supabase = createBrowserSupabaseClient();
@@ -671,6 +733,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
           event_id: task.eventId || null,
           title: task.title,
           category: task.category,
+          party: task.party,
           due_date: task.dueDate || null,
           manual_override: true,
           completed: task.completed,
@@ -733,6 +796,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
         offset_days: tpl.offsetDays,
         title: tpl.title,
         category: tpl.category,
+        party: "Bersama",
         due_date: ev.date ? addDays(ev.date, tpl.offsetDays) : null,
         manual_override: false,
         needs_review: false,
@@ -755,6 +819,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
         id: `t-${eventId}-${tpl.key}-${Date.now()}`,
         title: tpl.title,
         category: tpl.category,
+        party: "Bersama",
         eventId,
         offsetDays: tpl.offsetDays,
         dueDate: ev.date ? addDays(ev.date, tpl.offsetDays) : "",
@@ -1190,7 +1255,10 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
           link: vendor.link,
           event_id: vendor.eventId,
           status: vendor.status,
+          quoted_amount: vendor.quotedAmount,
           deal_amount: vendor.dealAmount,
+          pros: vendor.pros,
+          cons: vendor.cons,
           note: vendor.note,
         })
         .select("*")
@@ -1224,7 +1292,10 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
           phone: vendor.phone,
           link: vendor.link,
           status: vendor.status,
+          quoted_amount: vendor.quotedAmount,
           deal_amount: vendor.dealAmount,
+          pros: vendor.pros,
+          cons: vendor.cons,
           archived: vendor.archived,
           note: vendor.note,
         })
@@ -1599,6 +1670,51 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
     showToast("Inspirasi dihapus");
   };
 
+  const addCommitteeMember: WeddingContextValue["addCommitteeMember"] = async (member) => {
+    if (isLiveSupabase && weddingId) {
+      const supabase = createBrowserSupabaseClient();
+      const { data, error } = await supabase
+        .from("committee_members")
+        .insert({
+          wedding_id: weddingId,
+          name: member.name,
+          role: member.role,
+          event_id: member.eventId,
+          phone: member.phone,
+          note: member.note,
+        })
+        .select("*")
+        .single();
+      if (error || !data) {
+        showToast("Gagal menyimpan anggota panitia.");
+        return;
+      }
+      setState((prev) => ({
+        ...prev,
+        committee: [...prev.committee, { ...member, id: data.id }],
+      }));
+      showToast("Tersimpan");
+      return;
+    }
+    setState((prev) => ({
+      ...prev,
+      committee: [...prev.committee, { ...member, id: `com-${Date.now()}` }],
+    }));
+    showToast("Tersimpan");
+  };
+
+  const deleteCommitteeMember = async (id: string) => {
+    if (isLiveSupabase && weddingId) {
+      const supabase = createBrowserSupabaseClient();
+      await supabase.from("committee_members").delete().eq("id", id).eq("wedding_id", weddingId);
+    }
+    setState((prev) => ({
+      ...prev,
+      committee: prev.committee.filter((c) => c.id !== id),
+    }));
+    showToast("Anggota panitia dihapus");
+  };
+
   const toggleLicenseSuspend = (suspend: boolean) => {
     if (!demoAllowed) return;
     setState((prev) => ({ ...prev, licenseStatus: suspend ? "suspended" : "active" }));
@@ -1658,6 +1774,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
         setTheme,
         updateHeroCustomization,
         updateWeddingProfile,
+        updateProfilePhoto,
         setActivePlan,
         setBudgetCap,
         setSimulatedToday,
@@ -1694,6 +1811,8 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
         simulateRemoteNoteEdit,
         addInspiration,
         deleteInspiration,
+        addCommitteeMember,
+        deleteCommitteeMember,
         toggleLicenseSuspend,
         publishAdminAnnouncement,
       }}

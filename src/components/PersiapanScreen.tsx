@@ -21,7 +21,7 @@ import {
   formatTanggalID,
   timeToMinutes,
 } from "@/lib/format";
-import { DocumentItem, PersiapanSubTab } from "@/lib/types";
+import { DocumentItem, PartySide, PersiapanSubTab } from "@/lib/types";
 import { useWedding } from "./WeddingContext";
 
 export function PersiapanScreen() {
@@ -45,9 +45,11 @@ export function PersiapanScreen() {
   const [showTaskModal, setShowTaskModal] = useState(false);
   const [taskTitle, setTaskTitle] = useState("");
   const [taskCategory, setTaskCategory] = useState("Umum");
+  const [taskParty, setTaskParty] = useState<PartySide>("Bersama");
   const [taskEventId, setTaskEventId] = useState(state.events[0]?.id ?? "ev-akad");
   const [taskDue, setTaskDue] = useState("");
   const [taskNote, setTaskNote] = useState("");
+  const [partyFilter, setPartyFilter] = useState<"all" | PartySide>("all");
 
   const [showDocModal, setShowDocModal] = useState(false);
   const [docTitle, setDocTitle] = useState("");
@@ -68,9 +70,11 @@ export function PersiapanScreen() {
 
   const stats = getTaskStats(state.tasks, selectedEventFilter);
 
-  const filteredTasks = state.tasks.filter((t) =>
-    selectedEventFilter === "all" ? true : t.eventId === selectedEventFilter
-  );
+  const filteredTasks = state.tasks.filter((t) => {
+    const matchEvent = selectedEventFilter === "all" ? true : t.eventId === selectedEventFilter;
+    const matchParty = partyFilter === "all" ? true : t.party === partyFilter;
+    return matchEvent && matchParty;
+  });
 
   const needsReviewTasks = filteredTasks.filter((t) => !t.completed && t.needsReview);
   const thisWeekTasks = filteredTasks.filter((t) => {
@@ -94,9 +98,11 @@ export function PersiapanScreen() {
     .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
   const overlapIds = findOverlappingRundownIds(rundownItems);
 
-  const filteredDocs = state.documents.filter((d) =>
-    selectedEventFilter === "all" ? true : d.eventId === selectedEventFilter
-  );
+  const filteredDocs = state.documents.filter((d) => {
+    const matchEvent = selectedEventFilter === "all" ? true : d.eventId === selectedEventFilter;
+    const matchParty = partyFilter === "all" ? true : d.party === partyFilter;
+    return matchEvent && matchParty;
+  });
 
   const tabs: { id: PersiapanSubTab; label: string }[] = [
     { id: "checklist", label: "Checklist" },
@@ -110,6 +116,7 @@ export function PersiapanScreen() {
     addTask({
       title: taskTitle.trim(),
       category: taskCategory,
+      party: taskParty,
       eventId: taskEventId,
       offsetDays: null,
       dueDate: taskDue,
@@ -118,6 +125,7 @@ export function PersiapanScreen() {
       note: taskNote.trim(),
     });
     setTaskTitle("");
+    setTaskParty("Bersama");
     setTaskDue("");
     setTaskNote("");
     setShowTaskModal(false);
@@ -247,6 +255,8 @@ export function PersiapanScreen() {
             </div>
           </div>
 
+          <PartyFilterBar value={partyFilter} onChange={setPartyFilter} />
+
           {filteredTasks.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[var(--border-subtle)] p-6 text-center space-y-3">
               <p className="text-sm text-[var(--text-secondary)]">
@@ -325,6 +335,8 @@ export function PersiapanScreen() {
             Pantau status berkas administrasi secara mandiri. Nikah Kit tidak meminta unggahan foto KTP atau menggantikan daftar resmi instansi.
           </div>
 
+          <PartyFilterBar value={partyFilter} onChange={setPartyFilter} />
+
           {filteredDocs.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[var(--border-subtle)] p-6 text-center text-sm text-[var(--text-secondary)]">
               Belum ada daftar dokumen untuk acara ini.
@@ -344,7 +356,12 @@ export function PersiapanScreen() {
                         <div>
                           <p className="text-sm font-semibold">{doc.title}</p>
                           <p className="text-xs text-[var(--text-secondary)]">
-                            {ev?.name ?? "Umum"} · Pihak {doc.party}
+                            {ev?.name ?? "Umum"} ·{" "}
+                            {doc.party === "Pria"
+                              ? "Pengantin Pria"
+                              : doc.party === "Wanita"
+                              ? "Pengantin Perempuan"
+                              : "Bersama"}
                             {doc.dueDate ? ` · Target ${formatTanggalID(doc.dueDate)}` : ""}
                           </p>
                           {doc.note && (
@@ -554,6 +571,20 @@ export function PersiapanScreen() {
             </div>
             <div>
               <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                Pihak penanggung jawab
+              </label>
+              <select
+                value={taskParty}
+                onChange={(e) => setTaskParty(e.target.value as PartySide)}
+                className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+              >
+                <option value="Bersama">Bersama</option>
+                <option value="Pria">Pengantin Pria</option>
+                <option value="Wanita">Pengantin Perempuan</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                 Tenggat (opsional)
               </label>
               <input
@@ -628,8 +659,8 @@ export function PersiapanScreen() {
                   className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
                 >
                   <option value="Bersama">Bersama</option>
-                  <option value="Pria">Pihak Pria</option>
-                  <option value="Wanita">Pihak Wanita</option>
+                  <option value="Pria">Pengantin Pria</option>
+                  <option value="Wanita">Pengantin Perempuan</option>
                 </select>
               </div>
             </div>
@@ -832,7 +863,12 @@ function TaskSection({
                   </p>
                   <p className="text-[11px] text-[var(--text-secondary)]">
                     {ev?.name ?? "Umum"} ·{" "}
-                    {task.dueDate ? formatTanggalID(task.dueDate) : "Tanpa tenggat"}
+                    {task.party === "Pria"
+                      ? "Pengantin Pria"
+                      : task.party === "Wanita"
+                      ? "Pengantin Perempuan"
+                      : "Bersama"}{" "}
+                    · {task.dueDate ? formatTanggalID(task.dueDate) : "Tanpa tenggat"}
                     {task.manualOverride ? " · Manual" : ""}
                   </p>
                 </div>
@@ -850,6 +886,39 @@ function TaskSection({
         })}
       </ul>
     </section>
+  );
+}
+
+function PartyFilterBar({
+  value,
+  onChange,
+}: {
+  value: "all" | PartySide;
+  onChange: (next: "all" | PartySide) => void;
+}) {
+  const options: { id: "all" | PartySide; label: string }[] = [
+    { id: "all", label: "Semua" },
+    { id: "Pria", label: "Pengantin Pria" },
+    { id: "Wanita", label: "Pengantin Perempuan" },
+    { id: "Bersama", label: "Bersama" },
+  ];
+  return (
+    <div className="flex items-center gap-2 overflow-x-auto pb-1">
+      {options.map((opt) => (
+        <button
+          key={opt.id}
+          type="button"
+          onClick={() => onChange(opt.id)}
+          className={`px-3.5 h-8 rounded-full text-xs font-semibold shrink-0 border transition-colors ${
+            value === opt.id
+              ? "bg-[var(--accent-primary)] text-[var(--accent-on-primary)] border-transparent"
+              : "bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-subtle)]"
+          }`}
+        >
+          {opt.label}
+        </button>
+      ))}
+    </div>
   );
 }
 
