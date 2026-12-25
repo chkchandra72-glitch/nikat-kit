@@ -214,11 +214,12 @@ export async function downloadFullArchiveZip(
   ]);
 
   addSheet("Tugas", [
-    ["ID", "Judul", "Kategori", "Acara", "Tenggat", "Selesai", "Perlu Ditinjau", "Catatan"],
+    ["ID", "Judul", "Kategori", "Pihak", "Acara", "Tenggat", "Selesai", "Perlu Ditinjau", "Catatan"],
     ...state.tasks.map((t) => [
       t.id,
       t.title,
       t.category,
+      t.party === "Pria" ? "Pengantin Pria" : t.party === "Wanita" ? "Pengantin Perempuan" : "Bersama",
       state.events.find((e) => e.id === t.eventId)?.name ?? t.eventId,
       t.dueDate,
       t.completed ? "Ya" : "Belum",
@@ -254,7 +255,7 @@ export async function downloadFullArchiveZip(
   ]);
 
   addSheet("Vendor", [
-    ["ID", "Nama", "Kategori", "Kontak", "Tautan", "Status", "Nilai Deal", "Diarsipkan", "Catatan"],
+    ["ID", "Nama", "Kategori", "Kontak", "Tautan", "Status", "Penawaran", "Nilai Deal", "Kelebihan", "Kekurangan", "Diarsipkan", "Catatan"],
     ...state.vendors.map((v) => [
       v.id,
       v.name,
@@ -262,9 +263,23 @@ export async function downloadFullArchiveZip(
       v.phone,
       v.link,
       v.status,
+      v.quotedAmount ?? "",
       v.dealAmount ?? "",
+      v.pros,
+      v.cons,
       v.archived ? "Ya" : "Tidak",
       v.note,
+    ]),
+  ]);
+
+  addSheet("Susunan Panitia", [
+    ["Nama", "Peran", "Acara", "Kontak", "Catatan"],
+    ...state.committee.map((c) => [
+      c.name,
+      c.role,
+      c.eventId === "shared" ? "Semua acara" : state.events.find((e) => e.id === c.eventId)?.name ?? c.eventId,
+      c.phone,
+      c.note,
     ]),
   ]);
 

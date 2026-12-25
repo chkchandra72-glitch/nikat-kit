@@ -1,11 +1,13 @@
 export type ThemeName = "ivory-sage" | "rose" | "midnight";
 export type HeroMotif = "leaf" | "floral" | "none";
+export type PartySide = "Bersama" | "Pria" | "Wanita";
 
 export type ActiveTab = "beranda" | "persiapan" | "keuangan" | "tamu" | "lainnya";
 
 export type SubView =
   | "main"
   | "vendor"
+  | "panitia"
   | "moodboard"
   | "seserahan"
   | "catatan"
@@ -30,6 +32,7 @@ export interface TaskItem {
   id: string;
   title: string;
   category: string;
+  party: PartySide;
   eventId: string;
   offsetDays: number | null;
   dueDate: string; // YYYY-MM-DD or ""
@@ -82,7 +85,10 @@ export interface VendorItem {
   link: string;
   eventId: string | "shared";
   status: VendorStatus;
+  quotedAmount: number | null;
   dealAmount: number | null;
+  pros: string;
+  cons: string;
   budgetItemId: string | null;
   imageUrl?: string;
   archived: boolean;
@@ -165,6 +171,15 @@ export interface InspirationItem {
   note: string;
 }
 
+export interface CommitteeMember {
+  id: string;
+  name: string;
+  role: string;
+  eventId: string | "shared";
+  phone: string;
+  note: string;
+}
+
 export interface DeviceSession {
   id: string;
   label: string;
@@ -189,6 +204,7 @@ export interface WeddingState {
   theme: ThemeName;
   heroBgColor: string;
   heroMotif: HeroMotif;
+  profileImageUrl?: string;
   activePlan: "A" | "B";
   budgetCap: number;
   targetGuestCount: number;
@@ -209,6 +225,7 @@ export interface WeddingState {
   gifts: GiftItem[];
   notes: NoteItem[];
   inspirations: InspirationItem[];
+  committee: CommitteeMember[];
   sessions: DeviceSession[];
   announcements: Announcement[];
   simulatedToday: string; // YYYY-MM-DD (2027-05-09 for demo consistency)
