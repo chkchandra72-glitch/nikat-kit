@@ -6,6 +6,7 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import {
   Announcement,
   BudgetItem,
+  CommitteeMember,
   DeviceSession,
   DocumentItem,
   GiftItem,
@@ -14,6 +15,7 @@ import {
   InspirationItem,
   InstallmentItem,
   NoteItem,
+  PartySide,
   PaymentItem,
   RundownItem,
   SavingsEntry,
@@ -63,6 +65,7 @@ export function createEmptyWeddingState(email: string): WeddingState {
     gifts: [],
     notes: [],
     inspirations: [],
+    committee: [],
     sessions: [],
     announcements: [],
     simulatedToday: today,
@@ -101,6 +104,7 @@ export async function fetchPlannerStateFromSupabase(): Promise<LoadedSupabaseCon
     giftsRes,
     notesRes,
     inspirationsRes,
+    committeeRes,
     sessionsRes,
     announcementsRes,
     dismissalsRes,
@@ -119,6 +123,7 @@ export async function fetchPlannerStateFromSupabase(): Promise<LoadedSupabaseCon
     supabase.from("gifts").select("*").eq("wedding_id", wId).order("created_at", { ascending: false }),
     supabase.from("notes").select("*").eq("wedding_id", wId).order("updated_at", { ascending: false }),
     supabase.from("inspirations").select("*").eq("wedding_id", wId).order("created_at", { ascending: false }),
+    supabase.from("committee_members").select("*").eq("wedding_id", wId).order("created_at", { ascending: true }),
     supabase
       .from("device_sessions")
       .select("id, device_label, last_seen")
@@ -154,6 +159,7 @@ export async function fetchPlannerStateFromSupabase(): Promise<LoadedSupabaseCon
     id: t.id,
     title: t.title,
     category: t.category,
+    party: (t.party as PartySide) || "Bersama",
     eventId: t.event_id ?? "",
     offsetDays: t.offset_days,
     dueDate: t.due_date ?? "",
@@ -204,7 +210,10 @@ export async function fetchPlannerStateFromSupabase(): Promise<LoadedSupabaseCon
     link: v.link ?? "",
     eventId: v.event_id ?? "shared",
     status: v.status,
+    quotedAmount: v.quoted_amount !== null && v.quoted_amount !== undefined ? Number(v.quoted_amount) : null,
     dealAmount: v.deal_amount !== null ? Number(v.deal_amount) : null,
+    pros: v.pros ?? "",
+    cons: v.cons ?? "",
     budgetItemId: budgetItems.find((b) => b.vendorId === v.id)?.id ?? null,
     imageUrl: v.image_path ? `/api/media/${v.image_path}` : undefined,
     archived: Boolean(v.archived),
@@ -284,6 +293,15 @@ export async function fetchPlannerStateFromSupabase(): Promise<LoadedSupabaseCon
     note: ins.note ?? "",
   }));
 
+  const committee: CommitteeMember[] = (committeeRes.data ?? []).map((c) => ({
+    id: c.id,
+    name: c.name,
+    role: c.role,
+    eventId: c.event_id ?? "shared",
+    phone: c.phone ?? "",
+    note: c.note ?? "",
+  }));
+
   const sessions: DeviceSession[] = (sessionsRes.data ?? []).map((s, idx) => ({
     id: s.id,
     label: s.device_label,
@@ -314,6 +332,9 @@ export async function fetchPlannerStateFromSupabase(): Promise<LoadedSupabaseCon
       theme: (wedding.theme as ThemeName) || "ivory-sage",
       heroBgColor: wedding.hero_bg_color || "#E2EBE3",
       heroMotif: (wedding.hero_motif as HeroMotif) || "leaf",
+      profileImageUrl: wedding.profile_image_path
+        ? `/api/media/${wedding.profile_image_path}`
+        : undefined,
       activePlan: (wedding.active_plan as "A" | "B") || "A",
       budgetCap: Number(wedding.budget_cap ?? 0),
       targetGuestCount: Number(wedding.target_guest_count ?? 0),
@@ -334,6 +355,7 @@ export async function fetchPlannerStateFromSupabase(): Promise<LoadedSupabaseCon
       gifts,
       notes,
       inspirations,
+      committee,
       sessions,
       announcements,
       simulatedToday: todayLocal,
