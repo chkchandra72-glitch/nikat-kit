@@ -332,6 +332,9 @@ export async function fetchPlannerStateFromSupabase(): Promise<LoadedSupabaseCon
       theme: (wedding.theme as ThemeName) || "ivory-sage",
       heroBgColor: wedding.hero_bg_color || "#E2EBE3",
       heroMotif: (wedding.hero_motif as HeroMotif) || "leaf",
+      heroImageUrl: wedding.hero_image_path
+        ? `/api/media/${wedding.hero_image_path}`
+        : undefined,
       profileImageUrl: wedding.profile_image_path
         ? `/api/media/${wedding.profile_image_path}`
         : undefined,
