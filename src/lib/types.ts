@@ -204,6 +204,7 @@ export interface WeddingState {
   theme: ThemeName;
   heroBgColor: string;
   heroMotif: HeroMotif;
+  heroImageUrl?: string;
   profileImageUrl?: string;
   activePlan: "A" | "B";
   budgetCap: number;
