@@ -15,6 +15,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { BrandLogo } from "./BrandLogo";
 import { useWedding } from "./WeddingContext";
 
 export function AuthScreens() {
@@ -90,8 +91,8 @@ export function AuthScreens() {
   if (authMode === "loading") {
     return (
       <div className="min-h-screen bg-[#FAF8F4] text-[#20342F] flex items-center justify-center p-6">
-        <div className="text-center space-y-2">
-          <div className="font-serif-display text-3xl font-semibold">Nikah Kit</div>
+        <div className="text-center space-y-3">
+          <BrandLogo variant="full" className="mx-auto" />
           <p className="text-xs text-[#5B6D68]">Memeriksa sesi dan lisensi...</p>
         </div>
       </div>
@@ -259,11 +260,9 @@ export function AuthScreens() {
             className="absolute inset-0 bg-gradient-to-b from-[#FAF8F4]/92 via-[#FAF8F4]/25 to-[#1F2C27]/45"
           />
 
-          <header className="relative z-10 pt-12 px-6 text-center">
-            <h1 className="font-serif-display text-[36px] leading-tight font-semibold text-[#20342F]">
-              Nikah <em className="italic font-medium">Kit</em>
-            </h1>
-            <p className="text-[14px] text-[#354B45] mt-1">
+          <header className="relative z-10 pt-8 sm:pt-12 px-6 text-center">
+            <BrandLogo variant="full" className="mx-auto shadow-md" />
+            <p className="text-[13px] sm:text-[14px] font-medium text-[#20342F] mt-2.5 drop-shadow-xs">
               Hari istimewa, direncanakan berdua.
             </p>
           </header>
@@ -292,14 +291,17 @@ export function AuthScreens() {
               className="pointer-events-none absolute inset-6 border border-[#F2E7D0]/35"
               style={{ borderRadius: "999px 999px 12px 12px" }}
             />
-            <div className="relative z-10 text-center pb-8 px-6 max-w-lg">
+            <div className="relative z-10 text-center pb-3 px-6 max-w-lg">
               <p className="text-[11px] font-semibold uppercase tracking-[0.26em] text-[#F2E7D0]/90">
                 Perencana Pernikahan
               </p>
-              <h1 className="font-serif-display text-[64px] leading-none font-semibold text-white mt-3">
-                Nikah <em className="italic font-medium text-[#EBD7AC]">Kit</em>
-              </h1>
-              <p className="font-serif-display italic text-xl text-white/90 mt-3">
+              <div className="mt-2.5 flex justify-center">
+                <BrandLogo
+                  variant="header"
+                  className="bg-white/95 px-3.5 py-2 rounded-2xl shadow-lg"
+                />
+              </div>
+              <p className="font-serif-display italic text-lg text-white/95 mt-2.5">
                 Hari istimewa, direncanakan berdua.
               </p>
             </div>
@@ -307,15 +309,8 @@ export function AuthScreens() {
 
           <div className="lg:col-span-6 xl:col-span-5 bg-[#FAF8F4] flex items-center justify-center p-10">
             <div className="w-full max-w-[380px]">
-              <div className="flex items-center justify-center gap-3 mb-4" aria-hidden="true">
-                <span className="h-px w-10 bg-[#C7B28E]/60" />
-                <svg viewBox="0 0 44 28" className="w-9 h-6 text-[#A38A5E]" fill="none">
-                  <circle cx="17" cy="16" r="8" stroke="currentColor" strokeWidth="1.5" />
-                  <circle cx="27" cy="16" r="8" stroke="currentColor" strokeWidth="1.5" />
-                  <path d="M17 4 L19.5 7.5 L14.5 7.5 Z" stroke="currentColor" strokeWidth="1.2" />
-                  <path d="M34 5 V10 M31.5 7.5 H36.5" stroke="currentColor" strokeWidth="1.2" />
-                </svg>
-                <span className="h-px w-10 bg-[#C7B28E]/60" />
+              <div className="flex items-center justify-center mb-4">
+                <BrandLogo variant="header" />
               </div>
 
               <div className="text-center mb-6">
@@ -441,8 +436,8 @@ export function AuthScreens() {
 
         {authMode === "activate" && (
           <>
-            <div className="flex items-center justify-between">
-              <span className="font-serif-display text-xl font-semibold">Nikah Kit</span>
+            <div className="flex items-center justify-between gap-2">
+              <BrandLogo variant="header" />
               <button
                 type="button"
                 onClick={() => setAuthMode("login")}

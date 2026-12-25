@@ -106,6 +106,7 @@ interface WeddingContextValue {
     primaryEventId: string;
   }) => Promise<void>;
   updateProfilePhoto: (uploadBlob: Blob | null, previewDataUrl?: string) => Promise<{ ok: boolean; error?: string }>;
+  updateHeroImage: (uploadBlob: Blob | null, previewDataUrl?: string) => Promise<{ ok: boolean; error?: string }>;
   setActivePlan: (plan: "A" | "B") => Promise<void>;
   setBudgetCap: (cap: number) => Promise<void>;
   setSimulatedToday: (dateIso: string) => void;
@@ -648,6 +649,67 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
       profileImageUrl: uploadBlob ? previewDataUrl : undefined,
     }));
     showToast(uploadBlob ? "Foto profil tersimpan" : "Foto profil dikembalikan ke default");
+    return { ok: true };
+  };
+
+  const updateHeroImage: WeddingContextValue["updateHeroImage"] = async (
+    uploadBlob,
+    previewDataUrl
+  ) => {
+    if (isLiveSupabase && weddingId && userId) {
+      const supabase = createBrowserSupabaseClient();
+      const prevUrl = state.heroImageUrl;
+      const prevPath = prevUrl?.startsWith("/api/media/") ? prevUrl.replace("/api/media/", "") : null;
+
+      if (!uploadBlob) {
+        const { error } = await supabase
+          .from("weddings")
+          .update({ hero_image_path: null, updated_at: new Date().toISOString() })
+          .eq("id", weddingId);
+        if (error) return { ok: false, error: "Gagal menghapus foto latar kartu." };
+        if (prevPath) {
+          await supabase.storage.from("wedding-media").remove([prevPath]);
+        }
+        setState((prev) => ({ ...prev, heroImageUrl: undefined }));
+        showToast("Foto latar kartu dihapus");
+        return { ok: true };
+      }
+
+      const newPath = `${userId}/hero-${Date.now()}.jpg`;
+      const { error: upErr } = await supabase.storage
+        .from("wedding-media")
+        .upload(newPath, uploadBlob, { contentType: "image/jpeg", upsert: false });
+      if (upErr) {
+        return { ok: false, error: "Gagal mengunggah foto latar ke penyimpanan privat." };
+      }
+
+      const { error: updErr } = await supabase
+        .from("weddings")
+        .update({ hero_image_path: newPath, updated_at: new Date().toISOString() })
+        .eq("id", weddingId);
+      if (updErr) {
+        await supabase.storage.from("wedding-media").remove([newPath]);
+        return {
+          ok: false,
+          error:
+            "Gagal menyimpan path foto latar. Pastikan migrasi SQL 005_hero_bg_image.sql sudah dijalankan.",
+        };
+      }
+
+      if (prevPath) {
+        await supabase.storage.from("wedding-media").remove([prevPath]);
+      }
+
+      setState((prev) => ({ ...prev, heroImageUrl: `/api/media/${newPath}` }));
+      showToast("Foto latar kartu tersimpan");
+      return { ok: true };
+    }
+
+    setState((prev) => ({
+      ...prev,
+      heroImageUrl: uploadBlob ? previewDataUrl : undefined,
+    }));
+    showToast(uploadBlob ? "Foto latar kartu tersimpan" : "Foto latar kartu dihapus");
     return { ok: true };
   };
 
@@ -1775,6 +1837,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
         updateHeroCustomization,
         updateWeddingProfile,
         updateProfilePhoto,
+        updateHeroImage,
         setActivePlan,
         setBudgetCap,
         setSimulatedToday,

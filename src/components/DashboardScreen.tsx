@@ -7,8 +7,10 @@ import {
   Calendar,
   Check,
   ChevronRight,
+  Image as ImageIcon,
   Megaphone,
   Palette,
+  Trash2,
   Users,
   X,
 } from "lucide-react";
@@ -24,7 +26,9 @@ import {
   getCountdownLabel,
   isDarkHexColor,
 } from "@/lib/format";
+import { compressImageAndStripExif } from "@/lib/image-utils";
 import { HeroMotif } from "@/lib/types";
+import { BrandLogo } from "./BrandLogo";
 import { ModalDialog } from "./PersiapanScreen";
 import { useWedding } from "./WeddingContext";
 
@@ -51,10 +55,13 @@ export function DashboardScreen() {
     setActiveTab,
     navigateToLainnyaSub,
     updateHeroCustomization,
+    updateHeroImage,
   } = useWedding();
 
   const [showNotifDrawer, setShowNotifDrawer] = useState(false);
   const [showHeroEditModal, setShowHeroEditModal] = useState(false);
+  const [heroImgBusy, setHeroImgBusy] = useState(false);
+  const [heroImgErr, setHeroImgErr] = useState<string | null>(null);
 
   // Local draft states for hero banner customization modal
   const [draftName, setDraftName] = useState(state.coupleName);
@@ -94,15 +101,53 @@ export function DashboardScreen() {
   const budgetProgressPct =
     fin.pagu > 0 ? Math.min(100, Math.round((fin.projectedTotal / fin.pagu) * 100)) : 0;
 
-  const isDarkHero = isDarkHexColor(state.heroBgColor);
+  const hasHeroImage = Boolean(state.heroImageUrl);
+  const isDarkHero = hasHeroImage || isDarkHexColor(state.heroBgColor);
   const heroTextClass = isDarkHero ? "text-[#FAF8F4]" : "text-[#20342F]";
-  const heroSubTextClass = isDarkHero ? "text-[#FAF8F4]/80" : "text-[#3B4F49]";
+  const heroSubTextClass = isDarkHero ? "text-[#FAF8F4]/85" : "text-[#3B4F49]";
 
   const openHeroEdit = () => {
     setDraftName(state.coupleName);
     setDraftColor(state.heroBgColor);
     setDraftMotif(state.heroMotif);
+    setHeroImgErr(null);
     setShowHeroEditModal(true);
+  };
+
+  const handleHeroImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setHeroImgErr(null);
+    setHeroImgBusy(true);
+    try {
+      const compressed = await compressImageAndStripExif(file, 500 * 1024);
+      const previewUrl = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.readAsDataURL(compressed.blob);
+      });
+      const res = await updateHeroImage(compressed.blob, previewUrl);
+      if (!res.ok) {
+        setHeroImgErr(res.error || "Gagal menyimpan foto latar kartu.");
+      }
+    } catch (err) {
+      setHeroImgErr(
+        err instanceof Error ? err.message : "Gagal memproses foto latar kartu."
+      );
+    } finally {
+      setHeroImgBusy(false);
+    }
+  };
+
+  const handleHeroImageRemove = async () => {
+    setHeroImgErr(null);
+    setHeroImgBusy(true);
+    const res = await updateHeroImage(null);
+    setHeroImgBusy(false);
+    if (!res.ok) {
+      setHeroImgErr(res.error || "Gagal menghapus foto latar kartu.");
+    }
   };
 
   const handleSaveHero = (e: React.FormEvent) => {
@@ -117,12 +162,10 @@ export function DashboardScreen() {
 
   return (
     <div className="space-y-4">
-      {/* Header: Wordmark + Tanggal Demo + Lonceng Pengingat + Avatar */}
+      {/* Header: Logo NikahKit + Tanggal Demo + Lonceng Pengingat + Avatar */}
       <header className="flex items-center justify-between gap-2">
-        <span className="font-serif-display text-2xl font-semibold tracking-tight">
-          Nikah Kit
-        </span>
-        <div className="flex items-center gap-1.5">
+        <BrandLogo variant="header" />
+        <div className="flex items-center gap-1.5 shrink-0">
           {demoModeAllowed && !isLiveSupabase && (
             <span className="text-xs text-[var(--text-secondary)] mr-1 hidden sm:inline">
               Demo · {formatTanggalID(state.simulatedToday)}
@@ -159,31 +202,46 @@ export function DashboardScreen() {
 
       {/* Kartu Hero Nama Pengantin & Hitung Mundur yang Dapat Dikustomisasi (F01, F02, F16) */}
       <section
-        style={{ backgroundColor: state.heroBgColor }}
+        style={hasHeroImage ? undefined : { backgroundColor: state.heroBgColor }}
         className={`relative overflow-hidden rounded-[20px] px-5 py-5 sm:px-6 sm:py-6 border border-black/5 transition-colors ${heroTextClass}`}
       >
-        {/* Ilustrasi Motif Botani di Sudut Kanan */}
-        {state.heroMotif !== "none" && (
+        {/* Foto Latar Kustom (opsional) + Scrim Kontras */}
+        {hasHeroImage && (
+          <>
+            <img
+              src={state.heroImageUrl}
+              alt={`Latar pernikahan ${state.coupleName}`}
+              className="absolute inset-0 w-full h-full object-cover object-center"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-r from-[#17231F]/80 via-[#17231F]/55 to-[#17231F]/30"
+            />
+          </>
+        )}
+
+        {/* Ilustrasi Motif Botani di Sudut Kanan saat memakai latar warna polos */}
+        {!hasHeroImage && state.heroMotif !== "none" && (
           <HeroBotanicalIllustration motif={state.heroMotif} isDark={isDarkHero} />
         )}
 
-        {/* Tombol Kustomisasi Warna & Nama */}
+        {/* Tombol Kustomisasi Foto, Warna & Nama */}
         <button
           type="button"
           onClick={openHeroEdit}
-          aria-label="Ubah warna dan nama pengantin"
-          title="Sesuaikan warna kartu & nama pengantin"
+          aria-label="Ubah foto, warna, dan nama pengantin"
+          title="Sesuaikan foto latar, warna kartu & nama pengantin"
           className={`absolute top-3 right-3 z-20 inline-flex items-center gap-1.5 px-2.5 h-9 rounded-full text-[11px] font-medium backdrop-blur-sm transition-colors ${
             isDarkHero
-              ? "bg-white/15 hover:bg-white/25 text-white"
-              : "bg-white/65 hover:bg-white/90 text-[#20342F]"
+              ? "bg-black/30 hover:bg-black/45 text-white border border-white/20"
+              : "bg-white/75 hover:bg-white/95 text-[#20342F]"
           }`}
         >
           <Palette className="w-3.5 h-3.5" />
-          <span>Atur warna</span>
+          <span>Atur kartu</span>
         </button>
 
-        <div className="relative z-10 pr-16">
+        <div className="relative z-10 pr-24 sm:pr-28">
           <div className={`text-[11px] font-semibold uppercase tracking-[0.14em] ${heroSubTextClass}`}>
             {primaryEvent?.name ?? "ACARA UTAMA"} · {countdown.label.toUpperCase()}
           </div>
@@ -437,7 +495,7 @@ export function DashboardScreen() {
         </section>
       </div>
 
-      {/* Modal Kustomisasi Kartu Nama Pengantin & Warna */}
+      {/* Modal Kustomisasi Kartu Nama Pengantin, Foto Latar & Warna */}
       {showHeroEditModal && (
         <ModalDialog
           title="Personaliasi Kartu Beranda"
@@ -446,25 +504,38 @@ export function DashboardScreen() {
           <form onSubmit={handleSaveHero} className="space-y-4">
             {/* Pratinjau Langsung */}
             <div
-              style={{ backgroundColor: draftColor }}
+              style={hasHeroImage ? undefined : { backgroundColor: draftColor }}
               className={`relative overflow-hidden rounded-2xl p-4 border border-black/10 ${
-                isDarkHexColor(draftColor) ? "text-[#FAF8F4]" : "text-[#20342F]"
+                hasHeroImage || isDarkHexColor(draftColor) ? "text-[#FAF8F4]" : "text-[#20342F]"
               }`}
             >
-              {draftMotif !== "none" && (
+              {hasHeroImage && (
+                <>
+                  <img
+                    src={state.heroImageUrl}
+                    alt="Pratinjau latar kartu"
+                    className="absolute inset-0 w-full h-full object-cover object-center"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-gradient-to-r from-[#17231F]/80 via-[#17231F]/55 to-[#17231F]/30"
+                  />
+                </>
+              )}
+              {!hasHeroImage && draftMotif !== "none" && (
                 <HeroBotanicalIllustration
                   motif={draftMotif}
                   isDark={isDarkHexColor(draftColor)}
                 />
               )}
               <div className="relative z-10">
-                <div className="text-[10px] uppercase tracking-[0.14em] opacity-80 font-semibold">
+                <div className="text-[10px] uppercase tracking-[0.14em] opacity-85 font-semibold">
                   {primaryEvent?.name ?? "ACARA UTAMA"} · {countdown.label.toUpperCase()}
                 </div>
                 <div className="font-serif-display text-2xl font-semibold mt-1">
                   {draftName.trim() || state.coupleName}
                 </div>
-                <div className="text-xs opacity-80 mt-1">
+                <div className="text-xs opacity-85 mt-1">
                   {primaryEvent?.date ? formatTanggalLengkapID(primaryEvent.date) : "Belum diatur"}
                 </div>
               </div>
@@ -485,11 +556,54 @@ export function DashboardScreen() {
               />
             </div>
 
+            {/* Unggah Foto Latar Kartu */}
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[var(--text-secondary)]">
+                  Foto latar kartu (opsional)
+                </span>
+                {hasHeroImage && (
+                  <button
+                    type="button"
+                    disabled={heroImgBusy}
+                    onClick={handleHeroImageRemove}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-[#A43832] hover:underline disabled:opacity-60"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Hapus foto
+                  </button>
+                )}
+              </div>
+              <label className="w-full min-h-[44px] px-3 rounded-xl border border-dashed border-[var(--accent-primary)]/50 bg-[var(--bg-surface)] flex items-center justify-center gap-2 text-xs font-semibold text-[var(--accent-primary)] cursor-pointer hover:bg-[var(--accent-soft)]/40 transition-colors">
+                <ImageIcon className="w-4 h-4" />
+                <span>
+                  {heroImgBusy
+                    ? "Memproses & mengunggah foto..."
+                    : hasHeroImage
+                    ? "Ganti foto latar kartu"
+                    : "Unggah foto latar kartu"}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={heroImgBusy}
+                  onChange={handleHeroImageUpload}
+                  className="hidden"
+                />
+              </label>
+              <p className="text-[11px] text-[var(--text-secondary)]">
+                Foto otomatis dikompresi (maks ~500 KB) &amp; metadata lokasi dihapus agar kartu tetap tajam dan aman.
+              </p>
+              {heroImgErr && (
+                <p className="text-xs text-[#A43832] font-medium">{heroImgErr}</p>
+              )}
+            </div>
+
             {/* Pilihan Palet Warna + Pemilih Warna Bebas */}
             <div>
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-medium text-[var(--text-secondary)]">
-                  Warna kartu
+                  Warna kartu {hasHeroImage ? "(dipakai jika foto dihapus)" : ""}
                 </span>
                 <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-primary)] cursor-pointer">
                   <span>Pilih warna bebas</span>

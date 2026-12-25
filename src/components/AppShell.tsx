@@ -13,6 +13,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { ActiveTab } from "@/lib/types";
+import { BrandLogo } from "./BrandLogo";
 import { useWedding } from "./WeddingContext";
 
 const NAV_ITEMS: { id: ActiveTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -47,10 +48,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         <div>
           <div className="px-3 mb-6">
-            <div className="font-serif-display text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
-              Nikah Kit
-            </div>
-            <p className="text-xs text-[var(--text-secondary)] mt-1">
+            <BrandLogo variant="sidebar" />
+            <p className="text-xs text-[var(--text-secondary)] mt-2 truncate">
               {state.coupleName}
               {demoModeAllowed && !isLiveSupabase ? " · Mode Demo" : ""}
             </p>
