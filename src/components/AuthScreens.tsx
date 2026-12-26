@@ -185,6 +185,10 @@ export function AuthScreens() {
               type="button"
               onClick={() => {
                 setResetSent(false);
+                setAuthError(null);
+                if (!resetEmail.trim() && email.trim()) {
+                  setResetEmail(email.trim());
+                }
                 setAuthMode("forgot-password");
               }}
               className="underline py-2 font-medium"
@@ -193,7 +197,10 @@ export function AuthScreens() {
             </button>
             <button
               type="button"
-              onClick={() => setAuthMode("buyer-help")}
+              onClick={() => {
+                setAuthError(null);
+                setAuthMode("buyer-help");
+              }}
               className="underline py-2 font-medium"
             >
               Bantuan kode lisensi
@@ -362,14 +369,34 @@ export function AuthScreens() {
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
-                  if (isLiveSupabase) {
-                    const supabase = createBrowserSupabaseClient();
-                    await supabase.auth.resetPasswordForEmail(resetEmail, {
-                      redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
-                    });
+                  const cleanResetEmail = resetEmail.trim();
+                  if (!cleanResetEmail || !cleanResetEmail.includes("@")) {
+                    setAuthError("Masukkan email terdaftar yang valid.");
+                    return;
                   }
-                  setResetSent(true);
-                  showToast("Tautan reset kata sandi dikirim");
+                  setAuthError(null);
+                  setSubmitting(true);
+                  try {
+                    if (isLiveSupabase) {
+                      const supabase = createBrowserSupabaseClient();
+                      const { error } = await supabase.auth.resetPasswordForEmail(cleanResetEmail, {
+                        redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
+                      });
+                      if (error) {
+                        const msg = error.message.toLowerCase();
+                        setAuthError(
+                          msg.includes("rate") || msg.includes("seconds")
+                            ? "Terlalu sering meminta tautan. Tunggu sekitar 1 menit lalu coba lagi."
+                            : "Gagal mengirim tautan pemulihan. Pastikan email terdaftar dan konfigurasi SMTP aktif."
+                        );
+                        return;
+                      }
+                    }
+                    setResetSent(true);
+                    showToast("Tautan reset kata sandi dikirim");
+                  } finally {
+                    setSubmitting(false);
+                  }
                 }}
                 className="space-y-4"
               >
@@ -381,16 +408,23 @@ export function AuthScreens() {
                     id="reset-email"
                     type="email"
                     required
+                    placeholder="nama@email.com"
                     value={resetEmail}
                     onChange={(e) => setResetEmail(e.target.value)}
                     className="w-full h-12 px-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
                   />
                 </div>
+                {authError && (
+                  <p role="alert" className="text-xs text-[var(--status-danger)] bg-[var(--status-danger-bg)] px-3 py-2 rounded-lg">
+                    {authError}
+                  </p>
+                )}
                 <button
                   type="submit"
-                  className="w-full h-12 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] font-semibold text-sm"
+                  disabled={submitting}
+                  className="w-full h-12 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] font-semibold text-sm disabled:opacity-60"
                 >
-                  Kirim tautan pemulihan
+                  {submitting ? "Mengirim tautan..." : "Kirim tautan pemulihan"}
                 </button>
               </form>
             )}

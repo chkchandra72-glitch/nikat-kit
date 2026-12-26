@@ -302,16 +302,20 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!isLiveSupabase || isStandaloneRoute) return;
     syncLiveSessionAndPlanner();
+  }, [isLiveSupabase, isStandaloneRoute, syncLiveSessionAndPlanner]);
+
+  useEffect(() => {
+    if (!isLiveSupabase || isStandaloneRoute) return;
 
     const handleFocus = () => {
-      if (authMode === "app" && !isStandaloneRoute) {
+      if (authMode === "app") {
         syncLiveSessionAndPlanner();
       }
     };
     const handleOffline = () => setIsOfflineSim(true);
     const handleOnline = () => {
       setIsOfflineSim(false);
-      if (authMode === "app" && !isStandaloneRoute) syncLiveSessionAndPlanner();
+      if (authMode === "app") syncLiveSessionAndPlanner();
     };
 
     window.addEventListener("focus", handleFocus);
