@@ -147,15 +147,16 @@ export function exportFinanceReportXlsx(state: WeddingState, eventFilter: string
 
   const wb = XLSX.utils.book_new();
   const summaryRows = [
-    ["Ringkasan Keuangan Nikah Kit", state.coupleName],
-    ["Pagu Anggaran", summary.pagu],
+    ["Ringkasan Keuangan NikahKit", state.coupleName],
+    ["Target Anggaran", summary.pagu],
     ["Rencana Aktif", `Plan ${state.activePlan}`],
     ["Total Estimasi Plan A", summary.totalPlanA],
     ["Total Estimasi Plan B", summary.totalPlanB],
     ["Proyeksi Akhir", summary.projectedTotal],
     ["Total Terbayar", summary.totalPaid],
-    ["Sisa Kewajiban", summary.remainingObligation],
-    ["Sisa Pagu Proyeksi", summary.remainingBudgetCap],
+    ["Sisa Tagihan", summary.remainingBill],
+    ["Sisa Kewajiban Deal", summary.remainingObligation],
+    ["Sisa Anggaran", summary.remainingBudgetCap],
     ["Saldo Tabungan", summary.savingsBalance],
   ];
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summaryRows), "Ringkasan");
@@ -199,7 +200,7 @@ export async function downloadFullArchiveZip(
   };
 
   addSheet("Profil & Acara", [
-    ["Pasangan", state.coupleName, "Pagu", state.budgetCap, "Plan Aktif", state.activePlan, "Tema", state.theme],
+    ["Pasangan", state.coupleName, "Target Anggaran", state.budgetCap, "Plan Aktif", state.activePlan, "Tema", state.theme],
     [],
     ["ID Acara", "Nama Acara", "Tanggal Lokal", "Waktu", "Zona Waktu", "Lokasi", "Acara Utama"],
     ...state.events.map((e) => [

@@ -9,6 +9,7 @@ export interface FinancialSummary {
   projectedTotal: number;
   totalAgreed: number;
   totalPaid: number;
+  remainingBill: number;
   remainingObligation: number;
   remainingBudgetCap: number;
   isOverBudget: boolean;
@@ -56,6 +57,7 @@ export function calculateFinancialSummary(state: WeddingState): FinancialSummary
   }
 
   const totalPaid = state.payments.reduce((sum, p) => sum + p.amount, 0);
+  const remainingBill = Math.max(0, projectedTotal - totalPaid);
   const remainingObligation = Math.max(0, totalAgreed - totalPaid);
   const remainingBudgetCap = pagu - projectedTotal;
   const isOverBudget = remainingBudgetCap < 0;
@@ -102,6 +104,7 @@ export function calculateFinancialSummary(state: WeddingState): FinancialSummary
     projectedTotal,
     totalAgreed,
     totalPaid,
+    remainingBill,
     remainingObligation,
     remainingBudgetCap,
     isOverBudget,
