@@ -83,7 +83,7 @@ export function KeuanganScreen() {
 
   if (fin.remainingBudgetCap > 0) {
     rawSegments.push({
-      label: "Sisa pagu",
+      label: "Sisa anggaran",
       amount: fin.remainingBudgetCap,
       pct: Math.round((fin.remainingBudgetCap / fin.pagu) * 100),
       color: "var(--chart-3)",
@@ -154,7 +154,7 @@ export function KeuanganScreen() {
           }}
           className="text-xs font-semibold px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] tabular-nums"
         >
-          Pagu {formatRupiahShort(fin.pagu)}
+          Anggaran {formatRupiahShort(fin.pagu)}
         </button>
       </div>
 
@@ -192,7 +192,7 @@ export function KeuanganScreen() {
         >
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
           <span>
-            Proyeksi biaya ({formatRupiah(fin.projectedTotal)}) melebihi pagu anggaran sebesar{" "}
+            Proyeksi biaya ({formatRupiah(fin.projectedTotal)}) melebihi target anggaran sebesar{" "}
             {formatRupiah(Math.abs(fin.remainingBudgetCap))}.
           </span>
         </div>
@@ -303,9 +303,9 @@ export function KeuanganScreen() {
               <div className="grid grid-cols-2 gap-2.5">
                 <MetricBox label="Estimasi Plan aktif" value={formatRupiah(fin.activeEstimateTotal)} />
                 <MetricBox label="Terbayar (aktual)" value={formatRupiah(fin.totalPaid)} />
-                <MetricBox label="Sisa kewajiban deal" value={formatRupiah(fin.remainingObligation)} />
+                <MetricBox label="Sisa tagihan" value={formatRupiah(fin.remainingBill)} />
                 <MetricBox
-                  label="Sisa pagu proyeksi"
+                  label="Sisa anggaran"
                   value={formatRupiah(fin.remainingBudgetCap)}
                   danger={fin.isOverBudget}
                 />
@@ -813,9 +813,9 @@ export function KeuanganScreen() {
         </ModalDialog>
       )}
 
-      {/* Modal Ubah Pagu */}
+      {/* Modal Ubah Target Anggaran */}
       {showCapModal && (
-        <ModalDialog title="Ubah Pagu Anggaran" onClose={() => setShowCapModal(false)}>
+        <ModalDialog title="Ubah Target Anggaran" onClose={() => setShowCapModal(false)}>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -826,7 +826,7 @@ export function KeuanganScreen() {
           >
             <div>
               <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                Batas pagu total (Rp)
+                Target batas anggaran total (Rp)
               </label>
               <input
                 type="number"
@@ -841,7 +841,7 @@ export function KeuanganScreen() {
               type="submit"
               className="w-full h-12 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] font-semibold text-sm"
             >
-              Simpan pagu
+              Simpan anggaran
             </button>
           </form>
         </ModalDialog>

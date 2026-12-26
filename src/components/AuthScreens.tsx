@@ -662,7 +662,7 @@ export function AuthScreens() {
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                    Pagu anggaran (Rp)
+                    Target anggaran (Rp)
                   </label>
                   <input
                     type="number"

@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import {
   ArrowRight,
   Bell,
+  BookOpen,
   Calendar,
   Check,
   ChevronRight,
@@ -56,6 +57,7 @@ export function DashboardScreen() {
     navigateToLainnyaSub,
     updateHeroCustomization,
     updateHeroImage,
+    setShowGuideModal,
   } = useWedding();
 
   const [showNotifDrawer, setShowNotifDrawer] = useState(false);
@@ -171,6 +173,15 @@ export function DashboardScreen() {
               Demo · {formatTanggalID(state.simulatedToday)}
             </span>
           )}
+          <button
+            type="button"
+            onClick={() => setShowGuideModal(true)}
+            aria-label="Buka panduan penggunaan NikahKit"
+            title="Panduan penggunaan"
+            className="w-11 h-11 rounded-full flex items-center justify-center hover:bg-[var(--bg-subtle)] transition-colors text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          >
+            <BookOpen className="w-5 h-5" />
+          </button>
           <button
             type="button"
             onClick={() => setShowNotifDrawer(true)}
@@ -301,6 +312,32 @@ export function DashboardScreen() {
         </div>
       )}
 
+      {/* Pintasan Panduan Cepat untuk Akun Baru (saat belum ada progres/pos anggaran) */}
+      {state.budgetItems.length === 0 && taskStats.completed === 0 && (
+        <div className="rounded-2xl border border-[var(--accent-primary)]/25 bg-[var(--bg-surface)] p-3.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] flex items-center justify-center shrink-0">
+              <BookOpen className="w-4 h-4 text-[var(--accent-primary)]" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[var(--text-primary)]">
+                Baru mulai merencanakan?
+              </p>
+              <p className="text-[11px] text-[var(--text-secondary)]">
+                Ikuti panduan 5 langkah cara pakai NikahKit.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowGuideModal(true)}
+            className="shrink-0 px-3 h-9 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] text-xs font-semibold"
+          >
+            Lihat panduan
+          </button>
+        </div>
+      )}
+
       {/* Grid 2 kolom di Desktop, 1 kolom di Mobile */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Kartu Anggaran (F01, F04) */}
@@ -328,7 +365,7 @@ export function DashboardScreen() {
           </div>
           <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] mt-2 tabular-nums">
             <span>Proyeksi {formatRupiah(fin.projectedTotal)}</span>
-            <span>Sisa pagu {formatRupiah(fin.remainingBudgetCap)}</span>
+            <span>Sisa tagihan {formatRupiah(fin.remainingBill)}</span>
           </div>
         </button>
 
@@ -687,7 +724,7 @@ export function DashboardScreen() {
               }}
               className="w-full text-center text-xs font-medium text-[var(--accent-primary)] underline py-1"
             >
-              Ubah tanggal, jam, lokasi, pagu & acara lainnya →
+              Ubah tanggal, jam, lokasi, anggaran &amp; acara lainnya →
             </button>
           </form>
         </ModalDialog>

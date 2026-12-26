@@ -66,6 +66,8 @@ interface WeddingContextValue {
   setSelectedEventFilter: (id: string) => void;
   toastMessage: string | null;
   showToast: (msg: string) => void;
+  showGuideModal: boolean;
+  setShowGuideModal: (val: boolean) => void;
   isOfflineSim: boolean;
   setIsOfflineSim: (val: boolean) => void;
 
@@ -209,6 +211,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
   const [keuanganTab, setKeuanganTab] = useState<KeuanganSubTab>("anggaran");
   const [selectedEventFilter, setSelectedEventFilter] = useState<string>("all");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [showGuideModal, setShowGuideModal] = useState(false);
   const [isOfflineSim, setIsOfflineSim] = useState(false);
 
   const showToast = useCallback((msg: string) => {
@@ -467,6 +470,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
     if (isLiveSupabase && weddingId) {
       await createOnboardingEventAndTemplates(weddingId, payload);
       await syncLiveSessionAndPlanner();
+      setShowGuideModal(true);
       showToast("Tersimpan · Planner siap digunakan");
       return;
     }
@@ -496,6 +500,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
     });
     setAuthMode("app");
     setActiveTab("beranda");
+    setShowGuideModal(true);
     showToast("Tersimpan · Planner siap digunakan");
   };
 
@@ -737,7 +742,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
         .update({ budget_cap: budgetCap, updated_at: new Date().toISOString() })
         .eq("id", weddingId);
       if (error) {
-        showToast("Gagal menyimpan pagu.");
+        showToast("Gagal menyimpan batas anggaran.");
         return;
       }
     }
@@ -1819,6 +1824,8 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
         setSelectedEventFilter,
         toastMessage,
         showToast,
+        showGuideModal,
+        setShowGuideModal,
         isOfflineSim,
         setIsOfflineSim,
         navigateToPersiapan,

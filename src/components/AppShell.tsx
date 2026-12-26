@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { ActiveTab } from "@/lib/types";
 import { BrandLogo } from "./BrandLogo";
+import { PlannerGuideModal } from "./PlannerGuideModal";
 import { useWedding } from "./WeddingContext";
 
 const NAV_ITEMS: { id: ActiveTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -182,6 +183,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {toastMessage}
         </div>
       )}
+
+      {/* Modal Panduan Penggunaan (Pertama Kali & Kapan Saja) */}
+      <PlannerGuideModal />
     </div>
   );
 }

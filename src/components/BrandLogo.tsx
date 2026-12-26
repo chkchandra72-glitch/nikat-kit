@@ -25,11 +25,11 @@ export function BrandLogo({
 
   return (
     <div className={`inline-flex items-center gap-2.5 shrink-0 ${className}`}>
-      <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white border border-[var(--border-subtle)] overflow-hidden flex items-center justify-center shrink-0 shadow-xs">
+      <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white border border-[var(--border-subtle)] overflow-hidden flex items-center justify-center shrink-0 shadow-xs p-1">
         <img
-          src="/images/nikahkit-logo.png"
+          src="/images/nikahkit-mark.png"
           alt="Logo NikahKit"
-          className="w-full h-full object-cover origin-[50%_20%] scale-[1.85]"
+          className="w-full h-full object-contain"
         />
       </span>
       <div className="leading-none whitespace-nowrap">

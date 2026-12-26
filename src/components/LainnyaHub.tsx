@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import {
   ArrowLeft,
+  BookOpen,
   Calendar,
   ChevronRight,
   Download,
@@ -58,6 +59,7 @@ export function LainnyaScreen() {
     resetDemoData,
     isOfflineSim,
     setIsOfflineSim,
+    setShowGuideModal,
     showToast,
   } = useWedding();
 
@@ -485,7 +487,7 @@ export function LainnyaScreen() {
             <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                  Pagu anggaran (Rp)
+                  Target anggaran (Rp)
                 </label>
                 <input
                   type="number"
@@ -963,6 +965,24 @@ export function LainnyaScreen() {
       </h1>
 
       <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y divide-[var(--border-subtle)] overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setShowGuideModal(true)}
+          className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[var(--bg-canvas)] transition-colors touch-target"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] flex items-center justify-center shrink-0">
+              <BookOpen className="w-5 h-5 text-[var(--accent-primary)]" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-semibold">Panduan penggunaan</div>
+              <div className="text-xs text-[var(--text-secondary)] truncate">
+                Langkah cepat memakai seluruh fitur NikahKit
+              </div>
+            </div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-[var(--text-secondary)] shrink-0" />
+        </button>
         {menuItems.map((item) => {
           const Icon = item.icon;
           return (
