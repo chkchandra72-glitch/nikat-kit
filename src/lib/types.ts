@@ -1,6 +1,13 @@
 export type ThemeName = "ivory-sage" | "rose" | "midnight";
 export type HeroMotif = "leaf" | "floral" | "none";
 export type PartySide = "Bersama" | "Pria" | "Wanita";
+export const STANDARD_CATEGORIES = [
+  "Venue",
+  "Katering",
+  "Dekorasi",
+  "Busana",
+  "Dokumentasi",
+] as const;
 
 export type ActiveTab = "beranda" | "persiapan" | "keuangan" | "tamu" | "lainnya";
 
@@ -67,7 +74,7 @@ export interface RundownItem {
 export interface BudgetItem {
   id: string;
   name: string;
-  category: "Venue" | "Katering" | "Dekorasi" | "Busana" | "Dokumentasi" | "Lainnya";
+  category: string;
   eventId: string | "shared";
   planA: number | null;
   planB: number | null;
@@ -80,7 +87,7 @@ export type VendorStatus = "Penjajakan" | "Deal" | "Batal";
 export interface VendorItem {
   id: string;
   name: string;
-  category: "Venue" | "Katering" | "Dekorasi" | "Busana" | "Dokumentasi" | "Lainnya";
+  category: string;
   phone: string;
   link: string;
   eventId: string | "shared";
