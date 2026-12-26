@@ -18,20 +18,14 @@ import {
 import { getVendorFinancials } from "@/lib/calculations";
 import { formatRupiah } from "@/lib/format";
 import { exportVendorsPdf } from "@/lib/pdf-export";
-import { VendorItem, VendorStatus } from "@/lib/types";
+import { STANDARD_CATEGORIES, VendorItem, VendorStatus } from "@/lib/types";
 import { SubHeader } from "./LainnyaHub";
 import { ModalDialog } from "./PersiapanScreen";
 import { useWedding } from "./WeddingContext";
 
-const CATEGORIES = [
-  "Semua",
-  "Venue",
-  "Katering",
-  "Dekorasi",
-  "Busana",
-  "Dokumentasi",
-  "Lainnya",
-] as const;
+function isStandardCategory(cat: string): boolean {
+  return (STANDARD_CATEGORIES as readonly string[]).includes(cat);
+}
 
 export function VendorScreen() {
   const { state, setSubView, addVendor, updateVendor, archiveOrDeleteVendor } = useWedding();
@@ -40,10 +34,12 @@ export function VendorScreen() {
   const [categoryFilter, setCategoryFilter] = useState<string>("Semua");
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [selectedVendor, setSelectedVendor] = useState<VendorItem | null>(null);
+  const [editCustomCat, setEditCustomCat] = useState("");
   const [showAddModal, setShowAddModal] = useState(false);
 
   const [vName, setVName] = useState("");
-  const [vCat, setVCat] = useState<VendorItem["category"]>("Venue");
+  const [vCat, setVCat] = useState<string>("Venue");
+  const [vCustomCat, setVCustomCat] = useState("");
   const [vPhone, setVPhone] = useState("");
   const [vLink, setVLink] = useState("");
   const [vStatus, setVStatus] = useState<VendorStatus>("Penjajakan");
@@ -52,6 +48,15 @@ export function VendorScreen() {
   const [vPros, setVPros] = useState("");
   const [vCons, setVCons] = useState("");
   const [vNote, setVNote] = useState("");
+
+  const customCategories = Array.from(
+    new Set(
+      state.vendors
+        .filter((v) => !v.archived && !isStandardCategory(v.category) && v.category !== "Lainnya")
+        .map((v) => v.category)
+    )
+  );
+  const filterCategories = ["Semua", ...STANDARD_CATEGORIES, ...customCategories, "Lainnya"];
 
   const activeVendors = state.vendors.filter(
     (v) => !v.archived && (categoryFilter === "Semua" || v.category === categoryFilter)
@@ -78,12 +83,23 @@ export function VendorScreen() {
     });
   };
 
+  const openVendorDetail = (vendor: VendorItem) => {
+    setSelectedVendor(vendor);
+    setEditCustomCat(
+      !isStandardCategory(vendor.category) && vendor.category !== "Lainnya"
+        ? vendor.category
+        : ""
+    );
+  };
+
   const handleSaveVendor = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!vName.trim()) return;
+    const resolvedCategory =
+      vCat === "Lainnya" ? vCustomCat.trim() || "Lainnya" : vCat;
     await addVendor({
       name: vName.trim(),
-      category: vCat,
+      category: resolvedCategory,
       phone: vPhone.trim(),
       link: vLink.trim(),
       eventId: "shared",
@@ -96,6 +112,7 @@ export function VendorScreen() {
       note: vNote.trim(),
     });
     setVName("");
+    setVCustomCat("");
     setVPhone("");
     setVLink("");
     setVQuoted("");
@@ -139,7 +156,7 @@ export function VendorScreen() {
 
       {/* Filter Chip Kategori */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1">
-        {CATEGORIES.map((cat) => {
+        {filterCategories.map((cat) => {
           const active = categoryFilter === cat;
           return (
             <button
@@ -360,7 +377,7 @@ export function VendorScreen() {
                       <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => setSelectedVendor(v)}
+                          onClick={() => openVendorDetail(v)}
                           className="flex-1 h-9 rounded-xl border border-[var(--border-subtle)] text-xs font-medium"
                         >
                           Edit detail
@@ -413,32 +430,84 @@ export function VendorScreen() {
             const hasTx = state.payments.some((p) => p.vendorId === selectedVendor.id);
             return (
               <div className="space-y-3.5 text-sm">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-[var(--text-secondary)]">
-                    {selectedVendor.category}
-                  </span>
-                  <select
-                    aria-label="Ubah status vendor"
-                    value={selectedVendor.status}
-                    onChange={(e) => {
-                      const nextStatus = e.target.value as VendorStatus;
-                      const updated = {
-                        ...selectedVendor,
-                        status: nextStatus,
-                        dealAmount:
-                          nextStatus === "Deal"
-                            ? selectedVendor.dealAmount ?? selectedVendor.quotedAmount
-                            : selectedVendor.dealAmount,
-                      };
-                      setSelectedVendor(updated);
-                    }}
-                    className="h-9 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs font-semibold"
-                  >
-                    <option value="Penjajakan">Penjajakan</option>
-                    <option value="Deal">Deal</option>
-                    <option value="Batal">Batal</option>
-                  </select>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
+                      Kategori vendor
+                    </label>
+                    <select
+                      aria-label="Ubah kategori vendor"
+                      value={isStandardCategory(selectedVendor.category) ? selectedVendor.category : "Lainnya"}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === "Lainnya") {
+                          setSelectedVendor({
+                            ...selectedVendor,
+                            category: editCustomCat.trim() || "Lainnya",
+                          });
+                        } else {
+                          setSelectedVendor({ ...selectedVendor, category: val });
+                        }
+                      }}
+                      className="w-full h-9 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs font-semibold"
+                    >
+                      {STANDARD_CATEGORIES.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                      <option value="Lainnya">Lainnya (isi manual)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
+                      Status
+                    </label>
+                    <select
+                      aria-label="Ubah status vendor"
+                      value={selectedVendor.status}
+                      onChange={(e) => {
+                        const nextStatus = e.target.value as VendorStatus;
+                        const updated = {
+                          ...selectedVendor,
+                          status: nextStatus,
+                          dealAmount:
+                            nextStatus === "Deal"
+                              ? selectedVendor.dealAmount ?? selectedVendor.quotedAmount
+                              : selectedVendor.dealAmount,
+                        };
+                        setSelectedVendor(updated);
+                      }}
+                      className="w-full h-9 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs font-semibold"
+                    >
+                      <option value="Penjajakan">Penjajakan</option>
+                      <option value="Deal">Deal</option>
+                      <option value="Batal">Batal</option>
+                    </select>
+                  </div>
                 </div>
+
+                {!isStandardCategory(selectedVendor.category) && (
+                  <div>
+                    <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
+                      Nama kategori manual
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Mis. MUA, MC & Hiburan, Wedding Organizer"
+                      value={editCustomCat}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setEditCustomCat(next);
+                        setSelectedVendor({
+                          ...selectedVendor,
+                          category: next.trim() || "Lainnya",
+                        });
+                      }}
+                      className="w-full h-10 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs"
+                    />
+                  </div>
+                )}
 
                 <div className="grid grid-cols-3 gap-2 text-center p-3 rounded-xl bg-[var(--bg-subtle)] tabular-nums">
                   <div>
@@ -584,18 +653,20 @@ export function VendorScreen() {
             />
             <div className="grid grid-cols-2 gap-2.5">
               <select
+                aria-label="Kategori vendor baru"
                 value={vCat}
-                onChange={(e) => setVCat(e.target.value as VendorItem["category"])}
+                onChange={(e) => setVCat(e.target.value)}
                 className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
               >
-                <option value="Venue">Venue</option>
-                <option value="Katering">Katering</option>
-                <option value="Dekorasi">Dekorasi</option>
-                <option value="Busana">Busana</option>
-                <option value="Dokumentasi">Dokumentasi</option>
-                <option value="Lainnya">Lainnya</option>
+                {STANDARD_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+                <option value="Lainnya">Lainnya (isi manual)</option>
               </select>
               <select
+                aria-label="Status vendor baru"
                 value={vStatus}
                 onChange={(e) => setVStatus(e.target.value as VendorStatus)}
                 className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
@@ -605,6 +676,20 @@ export function VendorScreen() {
                 <option value="Batal">Batal</option>
               </select>
             </div>
+            {vCat === "Lainnya" && (
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                  Kategori vendor manual
+                </label>
+                <input
+                  type="text"
+                  placeholder="Mis. MUA, MC & Hiburan, Wedding Organizer, Souvenir"
+                  value={vCustomCat}
+                  onChange={(e) => setVCustomCat(e.target.value)}
+                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+                />
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-2.5">
               <input
                 type="number"

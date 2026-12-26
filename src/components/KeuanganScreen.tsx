@@ -15,9 +15,13 @@ import { calculateFinancialSummary, getBudgetItemPaid } from "@/lib/calculations
 import { exportFinanceReportXlsx } from "@/lib/export-utils";
 import { exportFinancePdf } from "@/lib/pdf-export";
 import { formatRupiah, formatRupiahShort, formatTanggalID } from "@/lib/format";
-import { BudgetItem, KeuanganSubTab } from "@/lib/types";
+import { BudgetItem, KeuanganSubTab, STANDARD_CATEGORIES } from "@/lib/types";
 import { ModalDialog } from "./PersiapanScreen";
 import { useWedding } from "./WeddingContext";
+
+function isStandardCategory(cat: string): boolean {
+  return (STANDARD_CATEGORIES as readonly string[]).includes(cat);
+}
 
 export function KeuanganScreen() {
   const {
@@ -51,7 +55,8 @@ export function KeuanganScreen() {
   const [editingItem, setEditingItem] = useState<BudgetItem | null>(null);
   const [deletingItem, setDeletingItem] = useState<BudgetItem | null>(null);
   const [itemName, setItemName] = useState("");
-  const [itemCategory, setItemCategory] = useState<BudgetItem["category"]>("Lainnya");
+  const [itemCategory, setItemCategory] = useState<string>("Lainnya");
+  const [itemCustomCategory, setItemCustomCategory] = useState("");
   const [itemEventId, setItemEventId] = useState("shared");
   const [itemVendorId, setItemVendorId] = useState("");
   const [itemPlanA, setItemPlanA] = useState("");
@@ -112,7 +117,8 @@ export function KeuanganScreen() {
   const openAddItemModal = () => {
     setEditingItem(null);
     setItemName("");
-    setItemCategory("Lainnya");
+    setItemCategory("Venue");
+    setItemCustomCategory("");
     setItemEventId("shared");
     setItemVendorId("");
     setItemPlanA("");
@@ -125,7 +131,13 @@ export function KeuanganScreen() {
   const openEditItemModal = (item: BudgetItem) => {
     setEditingItem(item);
     setItemName(item.name);
-    setItemCategory(item.category);
+    if (isStandardCategory(item.category)) {
+      setItemCategory(item.category);
+      setItemCustomCategory("");
+    } else {
+      setItemCategory("Lainnya");
+      setItemCustomCategory(item.category === "Lainnya" ? "" : item.category);
+    }
     setItemEventId(item.eventId || "shared");
     setItemVendorId(item.vendorId ?? "");
     setItemPlanA(item.planA !== null ? String(item.planA) : "");
@@ -141,6 +153,10 @@ export function KeuanganScreen() {
       setItemError("Nama pos biaya wajib diisi.");
       return;
     }
+    const resolvedCategory =
+      itemCategory === "Lainnya"
+        ? itemCustomCategory.trim() || "Lainnya"
+        : itemCategory;
     const parseOptNum = (val: string) => {
       if (!val.trim()) return null;
       const num = parseInt(val, 10);
@@ -152,7 +168,7 @@ export function KeuanganScreen() {
     try {
       const payload = {
         name: itemName.trim(),
-        category: itemCategory,
+        category: resolvedCategory,
         eventId: itemEventId || "shared",
         planA: parseOptNum(itemPlanA),
         planB: parseOptNum(itemPlanB),
@@ -718,11 +734,17 @@ export function KeuanganScreen() {
               className="h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-medium"
             >
               <option value="all">Semua kategori</option>
-              <option value="Katering">Katering</option>
-              <option value="Dekorasi">Dekorasi</option>
-              <option value="Venue">Venue</option>
-              <option value="Busana">Busana</option>
-              <option value="Lainnya">Lainnya</option>
+              {Array.from(
+                new Set([
+                  ...STANDARD_CATEGORIES,
+                  ...state.budgetItems.map((b) => b.category),
+                  "Lainnya",
+                ])
+              ).map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -909,16 +931,17 @@ export function KeuanganScreen() {
                   Kategori
                 </label>
                 <select
+                  aria-label="Kategori pos biaya"
                   value={itemCategory}
-                  onChange={(e) => setItemCategory(e.target.value as BudgetItem["category"])}
+                  onChange={(e) => setItemCategory(e.target.value)}
                   className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
                 >
-                  <option value="Venue">Venue</option>
-                  <option value="Katering">Katering</option>
-                  <option value="Dekorasi">Dekorasi</option>
-                  <option value="Busana">Busana</option>
-                  <option value="Dokumentasi">Dokumentasi</option>
-                  <option value="Lainnya">Lainnya</option>
+                  {STANDARD_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                  <option value="Lainnya">Lainnya (isi manual)</option>
                 </select>
               </div>
               <div>
@@ -939,6 +962,21 @@ export function KeuanganScreen() {
                 </select>
               </div>
             </div>
+
+            {itemCategory === "Lainnya" && (
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                  Kategori lainnya (isi manual)
+                </label>
+                <input
+                  type="text"
+                  placeholder="Mis. MUA, MC & Hiburan, Souvenir, Software Undangan"
+                  value={itemCustomCategory}
+                  onChange={(e) => setItemCustomCategory(e.target.value)}
+                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+                />
+              </div>
+            )}
 
             {state.vendors.filter((v) => !v.archived).length > 0 && (
               <div>
