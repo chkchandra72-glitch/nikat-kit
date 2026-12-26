@@ -130,7 +130,9 @@ interface WeddingContextValue {
   addRundownItem: (item: Omit<RundownItem, "id">) => Promise<void>;
   deleteRundownItem: (id: string) => Promise<void>;
 
-  addBudgetItem: (item: Omit<BudgetItem, "id">) => Promise<void>;
+  addBudgetItem: (item: Omit<BudgetItem, "id">) => Promise<{ ok: boolean; error?: string }>;
+  updateBudgetItem: (item: BudgetItem) => Promise<{ ok: boolean; error?: string }>;
+  deleteBudgetItem: (id: string) => Promise<{ ok: boolean; error?: string }>;
   recordPayment: (payload: {
     budgetItemId: string;
     vendorId: string | null;
@@ -1165,7 +1167,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
     showToast("Kegiatan dihapus");
   };
 
-  const addBudgetItem = async (item: Omit<BudgetItem, "id">) => {
+  const addBudgetItem: WeddingContextValue["addBudgetItem"] = async (item) => {
     if (isLiveSupabase && weddingId) {
       const supabase = createBrowserSupabaseClient();
       const { data, error } = await supabase
@@ -1183,15 +1185,96 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
         .select("*")
         .single();
       if (error || !data) {
-        showToast(`Gagal menyimpan pos biaya: ${error?.message ?? "unknown"}`);
-        return;
+        const msg = `Gagal menyimpan pos biaya: ${error?.message ?? "unknown"}`;
+        showToast(msg);
+        return { ok: false, error: msg };
       }
       setState((prev) => ({ ...prev, budgetItems: [...prev.budgetItems, { ...item, id: data.id }] }));
       showToast("Tersimpan");
-      return;
+      return { ok: true };
     }
     setState((prev) => ({ ...prev, budgetItems: [...prev.budgetItems, { ...item, id: `b-${Date.now()}` }] }));
     showToast("Tersimpan");
+    return { ok: true };
+  };
+
+  const updateBudgetItem: WeddingContextValue["updateBudgetItem"] = async (item) => {
+    if (isLiveSupabase && weddingId) {
+      const supabase = createBrowserSupabaseClient();
+      const { error } = await supabase
+        .from("budget_items")
+        .update({
+          name: item.name,
+          category: item.category,
+          event_id: item.eventId,
+          plan_a: item.planA,
+          plan_b: item.planB,
+          agreed_amount: item.agreedAmount,
+          vendor_id: item.vendorId,
+        })
+        .eq("id", item.id)
+        .eq("wedding_id", weddingId);
+      if (error) {
+        const msg = `Gagal memperbarui pos biaya: ${error.message}`;
+        showToast(msg);
+        return { ok: false, error: msg };
+      }
+    }
+    setState((prev) => ({
+      ...prev,
+      budgetItems: prev.budgetItems.map((b) => (b.id === item.id ? item : b)),
+    }));
+    showToast("Perubahan pos biaya tersimpan");
+    return { ok: true };
+  };
+
+  const deleteBudgetItem: WeddingContextValue["deleteBudgetItem"] = async (id) => {
+    if (isLiveSupabase && weddingId) {
+      const supabase = createBrowserSupabaseClient();
+      const { error } = await supabase
+        .from("budget_items")
+        .delete()
+        .eq("id", id)
+        .eq("wedding_id", weddingId);
+      if (error) {
+        const msg = `Gagal menghapus pos biaya: ${error.message}`;
+        showToast(msg);
+        return { ok: false, error: msg };
+      }
+      await syncLiveSessionAndPlanner();
+      showToast("Pos biaya dihapus");
+      return { ok: true };
+    }
+
+    const removedPaymentIds = new Set(
+      state.payments.filter((p) => p.budgetItemId === id).map((p) => p.id)
+    );
+    setState((prev) => ({
+      ...prev,
+      budgetItems: prev.budgetItems.filter((b) => b.id !== id),
+      installments: prev.installments.filter((i) => i.budgetItemId !== id),
+      payments: prev.payments.filter((p) => p.budgetItemId !== id),
+      savingsEntries: prev.savingsEntries.filter(
+        (s) => !s.paymentId || !removedPaymentIds.has(s.paymentId)
+      ),
+      vendors: prev.vendors.map((v) =>
+        v.budgetItemId === id ? { ...v, budgetItemId: null } : v
+      ),
+      gifts: prev.gifts.map((g) =>
+        g.budgetItemId === id
+          ? {
+              ...g,
+              budgetItemId: null,
+              linkedPaymentId:
+                g.linkedPaymentId && removedPaymentIds.has(g.linkedPaymentId)
+                  ? null
+                  : g.linkedPaymentId,
+            }
+          : g
+      ),
+    }));
+    showToast("Pos biaya dihapus");
+    return { ok: true };
   };
 
   const recordPayment: WeddingContextValue["recordPayment"] = async (payload) => {
@@ -1867,6 +1950,8 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
         addRundownItem,
         deleteRundownItem,
         addBudgetItem,
+        updateBudgetItem,
+        deleteBudgetItem,
         recordPayment,
         addSavingsEntry,
         updateSavingsGoal,

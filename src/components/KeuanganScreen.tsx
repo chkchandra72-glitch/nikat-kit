@@ -4,9 +4,11 @@ import React, { useState } from "react";
 import {
   AlertTriangle,
   Download,
+  Pencil,
   PiggyBank,
   Plus,
   Receipt,
+  Trash2,
 } from "lucide-react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { calculateFinancialSummary, getBudgetItemPaid } from "@/lib/calculations";
@@ -25,6 +27,8 @@ export function KeuanganScreen() {
     setActivePlan,
     setBudgetCap,
     addBudgetItem,
+    updateBudgetItem,
+    deleteBudgetItem,
     recordPayment,
     addSavingsEntry,
     updateSavingsGoal,
@@ -42,12 +46,19 @@ export function KeuanganScreen() {
   const [payError, setPayError] = useState<string | null>(null);
   const [payKey, setPayKey] = useState(() => `k-${Date.now()}`);
 
-  // Budget item modal
+  // Budget item add / edit / delete modals
   const [showItemModal, setShowItemModal] = useState(false);
+  const [editingItem, setEditingItem] = useState<BudgetItem | null>(null);
+  const [deletingItem, setDeletingItem] = useState<BudgetItem | null>(null);
   const [itemName, setItemName] = useState("");
   const [itemCategory, setItemCategory] = useState<BudgetItem["category"]>("Lainnya");
+  const [itemEventId, setItemEventId] = useState("shared");
+  const [itemVendorId, setItemVendorId] = useState("");
   const [itemPlanA, setItemPlanA] = useState("");
   const [itemPlanB, setItemPlanB] = useState("");
+  const [itemAgreed, setItemAgreed] = useState("");
+  const [itemBusy, setItemBusy] = useState(false);
+  const [itemError, setItemError] = useState<string | null>(null);
 
   // Edit cap modal
   const [showCapModal, setShowCapModal] = useState(false);
@@ -73,8 +84,15 @@ export function KeuanganScreen() {
     { id: "laporan", label: "Laporan" },
   ];
 
-  // Hitung segmen donat berdasarkan pagu
-  const chartColors = ["var(--chart-1)", "var(--chart-2)", "#7A9889", "#A8B8AF"];
+  // Hitung segmen donat berdasarkan target anggaran
+  const chartColors = [
+    "var(--chart-1)",
+    "var(--chart-2)",
+    "#7A9889",
+    "#A8B8AF",
+    "#C4A77D",
+    "#5B7B70",
+  ];
   const rawSegments = fin.categoryBreakdown.map((c, idx) => ({
     label: c.category,
     amount: c.projected,
@@ -90,6 +108,74 @@ export function KeuanganScreen() {
       color: "var(--chart-3)",
     });
   }
+
+  const openAddItemModal = () => {
+    setEditingItem(null);
+    setItemName("");
+    setItemCategory("Lainnya");
+    setItemEventId("shared");
+    setItemVendorId("");
+    setItemPlanA("");
+    setItemPlanB("");
+    setItemAgreed("");
+    setItemError(null);
+    setShowItemModal(true);
+  };
+
+  const openEditItemModal = (item: BudgetItem) => {
+    setEditingItem(item);
+    setItemName(item.name);
+    setItemCategory(item.category);
+    setItemEventId(item.eventId || "shared");
+    setItemVendorId(item.vendorId ?? "");
+    setItemPlanA(item.planA !== null ? String(item.planA) : "");
+    setItemPlanB(item.planB !== null ? String(item.planB) : "");
+    setItemAgreed(item.agreedAmount !== null ? String(item.agreedAmount) : "");
+    setItemError(null);
+    setShowItemModal(true);
+  };
+
+  const handleSaveBudgetItem = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!itemName.trim()) {
+      setItemError("Nama pos biaya wajib diisi.");
+      return;
+    }
+    const parseOptNum = (val: string) => {
+      if (!val.trim()) return null;
+      const num = parseInt(val, 10);
+      return Number.isFinite(num) && num >= 0 ? num : null;
+    };
+
+    setItemBusy(true);
+    setItemError(null);
+    try {
+      const payload = {
+        name: itemName.trim(),
+        category: itemCategory,
+        eventId: itemEventId || "shared",
+        planA: parseOptNum(itemPlanA),
+        planB: parseOptNum(itemPlanB),
+        agreedAmount: parseOptNum(itemAgreed),
+        vendorId: itemVendorId || null,
+      };
+      const res = editingItem
+        ? await updateBudgetItem({ ...editingItem, ...payload })
+        : await addBudgetItem(payload);
+      if (!res.ok) {
+        setItemError(res.error || "Gagal menyimpan pos biaya.");
+        return;
+      }
+      setEditingItem(null);
+      setItemName("");
+      setItemPlanA("");
+      setItemPlanB("");
+      setItemAgreed("");
+      setShowItemModal(false);
+    } finally {
+      setItemBusy(false);
+    }
+  };
 
   const openPaymentModal = (presetBudgetId?: string, presetTitle?: string, presetAmount?: number) => {
     setPayBudgetId(presetBudgetId ?? state.budgetItems[0]?.id ?? "");
@@ -327,54 +413,101 @@ export function KeuanganScreen() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setShowItemModal(true)}
-                      className="text-xs font-semibold text-[var(--accent-primary)] py-1 px-2"
+                      onClick={openAddItemModal}
+                      className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-[var(--accent-primary)] text-[var(--accent-on-primary)]"
                     >
                       + Pos biaya
                     </button>
                   </div>
                 </div>
-                <ul className="divide-y divide-[var(--border-subtle)]">
-                  {state.budgetItems.map((item) => {
-                    const paid = getBudgetItemPaid(item.id, state.payments);
-                    const est = state.activePlan === "A" ? item.planA : item.planB;
-                    const missingEst = est === null;
-                    return (
-                      <li key={item.id} className="py-2.5 space-y-1">
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <p className="text-sm font-medium">{item.name}</p>
-                            <p className="text-[11px] text-[var(--text-secondary)]">
-                              {item.category} · {item.eventId === "shared" ? "Biaya bersama" : "Per acara"}
-                            </p>
+                {state.budgetItems.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-[var(--border-subtle)] p-5 text-center space-y-2.5">
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      Belum ada rincian pos biaya. Tambahkan venue, katering, dokumentasi, atau kebutuhan lainnya.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={openAddItemModal}
+                      className="px-3.5 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-primary)] text-xs font-semibold"
+                    >
+                      + Tambah pos biaya pertama
+                    </button>
+                  </div>
+                ) : (
+                  <ul className="divide-y divide-[var(--border-subtle)]">
+                    {state.budgetItems.map((item) => {
+                      const paid = getBudgetItemPaid(item.id, state.payments);
+                      const est = state.activePlan === "A" ? item.planA : item.planB;
+                      const missingEst = est === null;
+                      const linkedVendor = item.vendorId
+                        ? state.vendors.find((v) => v.id === item.vendorId)
+                        : null;
+                      const eventName =
+                        item.eventId === "shared"
+                          ? "Biaya bersama"
+                          : state.events.find((e) => e.id === item.eventId)?.name ?? "Per acara";
+                      return (
+                        <li key={item.id} className="py-3 space-y-1.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openEditItemModal(item)}
+                              className="text-left flex-1 min-w-0 hover:opacity-80 transition-opacity"
+                            >
+                              <p className="text-sm font-medium truncate">{item.name}</p>
+                              <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                                {item.category} · {eventName}
+                                {linkedVendor ? ` · ${linkedVendor.name}` : ""}
+                              </p>
+                            </button>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <div className="text-right tabular-nums mr-1">
+                                {item.agreedAmount !== null ? (
+                                  <span className="text-xs font-bold text-[var(--accent-primary)]">
+                                    Deal {formatRupiah(item.agreedAmount)}
+                                  </span>
+                                ) : missingEst ? (
+                                  <span className="text-xs font-medium text-[var(--status-warning)]">
+                                    Belum diestimasi
+                                  </span>
+                                ) : (
+                                  <span className="text-xs font-semibold">
+                                    Est. {formatRupiah(est ?? 0)}
+                                  </span>
+                                )}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => openEditItemModal(item)}
+                                aria-label={`Edit pos biaya ${item.name}`}
+                                title="Edit pos biaya"
+                                className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeletingItem(item)}
+                                aria-label={`Hapus pos biaya ${item.name}`}
+                                title="Hapus pos biaya"
+                                className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger)]"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           </div>
-                          <div className="text-right tabular-nums">
-                            {item.agreedAmount !== null ? (
-                              <span className="text-xs font-bold text-[var(--accent-primary)]">
-                                Deal {formatRupiah(item.agreedAmount)}
-                              </span>
-                            ) : missingEst ? (
-                              <span className="text-xs font-medium text-[var(--status-warning)]">
-                                Belum diestimasi
-                              </span>
-                            ) : (
-                              <span className="text-xs font-semibold">
-                                Est. {formatRupiah(est ?? 0)}
-                              </span>
-                            )}
+                          <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)] tabular-nums">
+                            <span>
+                              A: {item.planA !== null ? formatRupiahShort(item.planA) : "-"} · B:{" "}
+                              {item.planB !== null ? formatRupiahShort(item.planB) : "-"}
+                            </span>
+                            <span>Terbayar: {formatRupiah(paid)}</span>
                           </div>
-                        </div>
-                        <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)] tabular-nums">
-                          <span>
-                            A: {item.planA !== null ? formatRupiahShort(item.planA) : "-"} · B:{" "}
-                            {item.planB !== null ? formatRupiahShort(item.planB) : "-"}
-                          </span>
-                          <span>Terbayar: {formatRupiah(paid)}</span>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
               </section>
             </div>
           </div>
@@ -746,59 +879,89 @@ export function KeuanganScreen() {
         </ModalDialog>
       )}
 
-      {/* Modal Tambah Pos Biaya */}
+      {/* Modal Tambah / Edit Pos Biaya */}
       {showItemModal && (
-        <ModalDialog title="Tambah Pos Biaya" onClose={() => setShowItemModal(false)}>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!itemName.trim()) return;
-              addBudgetItem({
-                name: itemName.trim(),
-                category: itemCategory,
-                eventId: "shared",
-                planA: itemPlanA ? Number(itemPlanA) : null,
-                planB: itemPlanB ? Number(itemPlanB) : null,
-                agreedAmount: null,
-                vendorId: null,
-              });
-              setItemName("");
-              setItemPlanA("");
-              setItemPlanB("");
-              setShowItemModal(false);
-            }}
-            className="space-y-3"
-          >
+        <ModalDialog
+          title={editingItem ? "Edit Pos Biaya" : "Tambah Pos Biaya"}
+          onClose={() => {
+            setShowItemModal(false);
+            setEditingItem(null);
+            setItemError(null);
+          }}
+        >
+          <form onSubmit={handleSaveBudgetItem} className="space-y-3">
             <div>
               <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                Nama pos biaya
+                Nama pos biaya / vendor
               </label>
               <input
                 type="text"
                 required
                 value={itemName}
                 onChange={(e) => setItemName(e.target.value)}
-                placeholder="Mis. Dokumentasi foto & video"
+                placeholder="Mis. Dokumentasi foto & video, Katering, Sewa software"
                 className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
               />
             </div>
-            <div>
-              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                Kategori
-              </label>
-              <select
-                value={itemCategory}
-                onChange={(e) => setItemCategory(e.target.value as BudgetItem["category"])}
-                className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
-              >
-                <option value="Venue">Venue</option>
-                <option value="Katering">Katering</option>
-                <option value="Dekorasi">Dekorasi</option>
-                <option value="Busana">Busana</option>
-                <option value="Dokumentasi">Dokumentasi</option>
-                <option value="Lainnya">Lainnya</option>
-              </select>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                  Kategori
+                </label>
+                <select
+                  value={itemCategory}
+                  onChange={(e) => setItemCategory(e.target.value as BudgetItem["category"])}
+                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+                >
+                  <option value="Venue">Venue</option>
+                  <option value="Katering">Katering</option>
+                  <option value="Dekorasi">Dekorasi</option>
+                  <option value="Busana">Busana</option>
+                  <option value="Dokumentasi">Dokumentasi</option>
+                  <option value="Lainnya">Lainnya</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                  Untuk acara
+                </label>
+                <select
+                  value={itemEventId}
+                  onChange={(e) => setItemEventId(e.target.value)}
+                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+                >
+                  <option value="shared">Biaya bersama</option>
+                  {state.events.map((ev) => (
+                    <option key={ev.id} value={ev.id}>
+                      {ev.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
+
+            {state.vendors.filter((v) => !v.archived).length > 0 && (
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                  Tautkan vendor (opsional)
+                </label>
+                <select
+                  value={itemVendorId}
+                  onChange={(e) => setItemVendorId(e.target.value)}
+                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm"
+                >
+                  <option value="">Tidak ditautkan</option>
+                  {state.vendors
+                    .filter((v) => !v.archived)
+                    .map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.name} ({v.category})
+                      </option>
+                    ))}
+                </select>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
@@ -807,6 +970,7 @@ export function KeuanganScreen() {
                 <input
                   type="number"
                   min="0"
+                  placeholder="0"
                   value={itemPlanA}
                   onChange={(e) => setItemPlanA(e.target.value)}
                   className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm tabular-nums"
@@ -819,19 +983,95 @@ export function KeuanganScreen() {
                 <input
                   type="number"
                   min="0"
+                  placeholder="0"
                   value={itemPlanB}
                   onChange={(e) => setItemPlanB(e.target.value)}
                   className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm tabular-nums"
                 />
               </div>
             </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                Nilai deal / final (Rp, opsional)
+              </label>
+              <input
+                type="number"
+                min="0"
+                placeholder="Kosongkan jika masih tahap estimasi"
+                value={itemAgreed}
+                onChange={(e) => setItemAgreed(e.target.value)}
+                className="w-full h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm tabular-nums"
+              />
+              <p className="text-[11px] text-[var(--text-secondary)] mt-1">
+                Jika diisi, proyeksi &amp; sisa tagihan otomatis memakai nominal deal ini.
+              </p>
+            </div>
+
+            {itemError && (
+              <p role="alert" className="text-xs text-[var(--status-danger)] bg-[var(--status-danger-bg)] p-2.5 rounded-xl">
+                {itemError}
+              </p>
+            )}
+
             <button
               type="submit"
-              className="w-full h-12 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] font-semibold text-sm"
+              disabled={itemBusy}
+              className="w-full h-12 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] font-semibold text-sm disabled:opacity-60"
             >
-              Simpan pos biaya
+              {itemBusy
+                ? "Menyimpan..."
+                : editingItem
+                ? "Simpan perubahan"
+                : "Simpan pos biaya"}
             </button>
           </form>
+        </ModalDialog>
+      )}
+
+      {/* Konfirmasi Hapus Pos Biaya */}
+      {deletingItem && (
+        <ModalDialog
+          title="Hapus Pos Biaya?"
+          onClose={() => !itemBusy && setDeletingItem(null)}
+        >
+          <div className="space-y-4">
+            <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+              Pos biaya <strong className="text-[var(--text-primary)]">{deletingItem.name}</strong> akan dihapus dari anggaran.
+            </p>
+            {getBudgetItemPaid(deletingItem.id, state.payments) > 0 && (
+              <div className="p-3 rounded-xl bg-[var(--status-warning-bg)] text-[var(--status-warning)] text-xs leading-relaxed">
+                Pos ini sudah memiliki riwayat pembayaran terbayar sebesar{" "}
+                <strong>
+                  {formatRupiah(getBudgetItemPaid(deletingItem.id, state.payments))}
+                </strong>
+                . Menghapusnya juga akan menghapus catatan pembayaran terkait.
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={itemBusy}
+                onClick={() => setDeletingItem(null)}
+                className="h-11 rounded-xl border border-[var(--border-subtle)] text-xs font-semibold"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={itemBusy}
+                onClick={async () => {
+                  setItemBusy(true);
+                  const res = await deleteBudgetItem(deletingItem.id);
+                  setItemBusy(false);
+                  if (res.ok) setDeletingItem(null);
+                }}
+                className="h-11 rounded-xl bg-[var(--status-danger)] text-white text-xs font-semibold disabled:opacity-60"
+              >
+                {itemBusy ? "Menghapus..." : "Ya, hapus"}
+              </button>
+            </div>
+          </div>
         </ModalDialog>
       )}
 
