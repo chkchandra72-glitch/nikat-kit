@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { ExternalLink, Link2, Plus, Trash2, Upload } from "lucide-react";
+import { Download, ExternalLink, Link2, Plus, Trash2, Upload } from "lucide-react";
 import { compressImageAndStripExif } from "@/lib/image-utils";
+import { exportMoodboardPdf } from "@/lib/pdf-export";
 import { InspirationItem } from "@/lib/types";
 import { SubHeader } from "./LainnyaHub";
 import { ModalDialog } from "./PersiapanScreen";
@@ -25,6 +26,7 @@ export function MoodboardScreen() {
   const [sizeKb, setSizeKb] = useState<number>(0);
   const [note, setNote] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
 
   const imageCount = state.inspirations.filter((i) => i.kind === "image").length;
   const filtered = state.inspirations.filter(
@@ -87,7 +89,26 @@ export function MoodboardScreen() {
 
   return (
     <div className="space-y-4">
-      <SubHeader title="Moodboard" onBack={() => setSubView("main")} />
+      <div className="flex items-center justify-between gap-2">
+        <SubHeader title="Moodboard" onBack={() => setSubView("main")} />
+        <button
+          type="button"
+          disabled={pdfBusy}
+          onClick={async () => {
+            setPdfBusy(true);
+            try {
+              await exportMoodboardPdf(state, catFilter);
+            } finally {
+              setPdfBusy(false);
+            }
+          }}
+          aria-label="Unduh PDF Moodboard"
+          className="h-9 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 disabled:opacity-60"
+        >
+          <Download className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+          <span>{pdfBusy ? "Menyiapkan..." : "Unduh PDF"}</span>
+        </button>
+      </div>
 
       {/* Indikator Kuota */}
       <div className="rounded-xl bg-[var(--bg-subtle)] px-3.5 py-2.5 flex items-center justify-between text-xs">

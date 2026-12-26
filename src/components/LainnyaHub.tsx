@@ -27,6 +27,18 @@ import {
   WifiOff,
 } from "lucide-react";
 import { downloadFullArchiveZip } from "@/lib/export-utils";
+import {
+  exportChecklistPdf,
+  exportCommitteePdf,
+  exportDocumentsPdf,
+  exportFinancePdf,
+  exportGiftsPdf,
+  exportGuestsPdf,
+  exportMoodboardPdf,
+  exportNotesPdf,
+  exportRundownPdf,
+  exportVendorsPdf,
+} from "@/lib/pdf-export";
 import { formatTanggalID } from "@/lib/format";
 import { compressImageAndStripExif } from "@/lib/image-utils";
 import { ThemeName, WeddingEvent } from "@/lib/types";
@@ -108,7 +120,18 @@ export function LainnyaScreen() {
     );
     return (
       <div className="space-y-4">
-        <SubHeader title="Susunan Panitia" onBack={() => setSubView("main")} />
+        <div className="flex items-center justify-between gap-2">
+          <SubHeader title="Susunan Panitia" onBack={() => setSubView("main")} />
+          <button
+            type="button"
+            onClick={() => exportCommitteePdf(state, panitiaFilter)}
+            aria-label="Unduh PDF Susunan Panitia"
+            className="h-9 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+          >
+            <Download className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+            <span>Unduh PDF</span>
+          </button>
+        </div>
 
         <div className="rounded-xl bg-[var(--bg-subtle)] px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
           Catatan internal peran keluarga & koordinator lapangan milik pasangan (tidak membuat akun akses pihak luar).
@@ -866,6 +889,45 @@ export function LainnyaScreen() {
             <Download className="w-4 h-4" />
             <span>{zipBusy ? "Menyiapkan arsip..." : "Unduh Semua Data (.ZIP)"}</span>
           </button>
+        </section>
+
+        {/* Pusat Unduh PDF Per Menu (Siap Kirim ke Vendor) */}
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
+          <div>
+            <h2 className="text-sm font-semibold">Unduh PDF per menu (siap kirim ke vendor)</h2>
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5 leading-relaxed">
+              Pilih data per bagian untuk dibagikan lewat WhatsApp atau email ke WO, MC, katering, venue, maupun keluarga.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {(
+              [
+                {
+                  label: "Rundown Acara",
+                  action: () => exportRundownPdf(state, state.primaryEventId || state.events[0]?.id || ""),
+                },
+                { label: "Daftar Tamu", action: () => exportGuestsPdf(state, "all") },
+                { label: "Susunan Panitia", action: () => exportCommitteePdf(state, "all") },
+                { label: "Vendor Saya", action: () => exportVendorsPdf(state, "Semua") },
+                { label: "Keuangan & Anggaran", action: () => exportFinancePdf(state) },
+                { label: "Checklist Persiapan", action: () => exportChecklistPdf(state, "all", "all") },
+                { label: "Dokumen Nikah", action: () => exportDocumentsPdf(state, "all", "all") },
+                { label: "Seserahan", action: () => exportGiftsPdf(state, "Semua") },
+                { label: "Moodboard", action: () => exportMoodboardPdf(state, "Semua") },
+                { label: "Catatan Diskusi", action: () => exportNotesPdf(state, "") },
+              ] as const
+            ).map((btn) => (
+              <button
+                key={btn.label}
+                type="button"
+                onClick={btn.action}
+                className="h-11 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-subtle)] text-xs font-medium flex items-center justify-between gap-2 text-left transition-colors"
+              >
+                <span className="truncate">{btn.label}</span>
+                <Download className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+              </button>
+            ))}
+          </div>
         </section>
       </div>
     );

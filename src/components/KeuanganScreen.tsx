@@ -11,6 +11,7 @@ import {
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { calculateFinancialSummary, getBudgetItemPaid } from "@/lib/calculations";
 import { exportFinanceReportXlsx } from "@/lib/export-utils";
+import { exportFinancePdf } from "@/lib/pdf-export";
 import { formatRupiah, formatRupiahShort, formatTanggalID } from "@/lib/format";
 import { BudgetItem, KeuanganSubTab } from "@/lib/types";
 import { ModalDialog } from "./PersiapanScreen";
@@ -312,15 +313,26 @@ export function KeuanganScreen() {
               </div>
 
               <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <h2 className="text-sm font-semibold">Rincian pos biaya</h2>
-                  <button
-                    type="button"
-                    onClick={() => setShowItemModal(true)}
-                    className="text-xs font-semibold text-[var(--accent-primary)] py-1 px-2"
-                  >
-                    + Pos biaya
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => exportFinancePdf(state, repEvent, repCat)}
+                      aria-label="Unduh PDF Anggaran"
+                      className="text-xs font-semibold px-2.5 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] inline-flex items-center gap-1"
+                    >
+                      <Download className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                      <span>PDF</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowItemModal(true)}
+                      className="text-xs font-semibold text-[var(--accent-primary)] py-1 px-2"
+                    >
+                      + Pos biaya
+                    </button>
+                  </div>
                 </div>
                 <ul className="divide-y divide-[var(--border-subtle)]">
                   {state.budgetItems.map((item) => {
@@ -607,14 +619,24 @@ export function KeuanganScreen() {
             </ul>
           </section>
 
-          <button
-            type="button"
-            onClick={() => exportFinanceReportXlsx(state, repEvent, repCat)}
-            className="w-full h-12 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] font-semibold text-sm flex items-center justify-center gap-2"
-          >
-            <Download className="w-4 h-4" />
-            <span>Ekspor Laporan Excel (.XLSX)</span>
-          </button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => exportFinancePdf(state, repEvent, repCat)}
+              className="w-full h-12 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--bg-surface)] text-[var(--accent-primary)] font-semibold text-sm flex items-center justify-center gap-2"
+            >
+              <Download className="w-4 h-4" />
+              <span>Unduh Laporan (.PDF)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => exportFinanceReportXlsx(state, repEvent, repCat)}
+              className="w-full h-12 rounded-xl bg-[var(--accent-primary)] text-[var(--accent-on-primary)] font-semibold text-sm flex items-center justify-center gap-2"
+            >
+              <Download className="w-4 h-4" />
+              <span>Ekspor Laporan (.XLSX)</span>
+            </button>
+          </div>
         </div>
       )}
 

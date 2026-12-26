@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { AlertTriangle, Check, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, Download, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { formatRupiah } from "@/lib/format";
+import { exportGiftsPdf, exportNotesPdf } from "@/lib/pdf-export";
 import { GiftItem, NoteItem } from "@/lib/types";
 import { SubHeader } from "./LainnyaHub";
 import { ModalDialog } from "./PersiapanScreen";
@@ -24,7 +25,18 @@ export function SeserahanScreen() {
 
   return (
     <div className="space-y-4">
-      <SubHeader title="Seserahan" onBack={() => setSubView("main")} />
+      <div className="flex items-center justify-between gap-2">
+        <SubHeader title="Seserahan" onBack={() => setSubView("main")} />
+        <button
+          type="button"
+          onClick={() => exportGiftsPdf(state, partyFilter)}
+          aria-label="Unduh PDF Seserahan"
+          className="h-9 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+        >
+          <Download className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+          <span>Unduh PDF</span>
+        </button>
+      </div>
 
       <div className="grid grid-cols-3 gap-2">
         {(["Semua", "Pria", "Wanita"] as const).map((p) => (
@@ -240,7 +252,18 @@ export function CatatanScreen() {
 
   return (
     <div className="space-y-4">
-      <SubHeader title="Catatan diskusi" onBack={() => setSubView("main")} />
+      <div className="flex items-center justify-between gap-2">
+        <SubHeader title="Catatan diskusi" onBack={() => setSubView("main")} />
+        <button
+          type="button"
+          onClick={() => exportNotesPdf(state, query)}
+          aria-label="Unduh PDF Catatan"
+          className="h-9 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+        >
+          <Download className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+          <span>Unduh PDF</span>
+        </button>
+      </div>
 
       <div className="relative flex items-center">
         <Search className="w-4 h-4 text-[var(--text-secondary)] absolute left-3.5 pointer-events-none" />

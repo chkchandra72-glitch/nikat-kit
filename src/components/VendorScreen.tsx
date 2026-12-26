@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Columns3,
+  Download,
   ExternalLink,
   Phone,
   Plus,
@@ -16,6 +17,7 @@ import {
 } from "lucide-react";
 import { getVendorFinancials } from "@/lib/calculations";
 import { formatRupiah } from "@/lib/format";
+import { exportVendorsPdf } from "@/lib/pdf-export";
 import { VendorItem, VendorStatus } from "@/lib/types";
 import { SubHeader } from "./LainnyaHub";
 import { ModalDialog } from "./PersiapanScreen";
@@ -154,6 +156,21 @@ export function VendorScreen() {
             </button>
           );
         })}
+      </div>
+
+      <div className="flex items-center justify-between gap-2 px-1">
+        <span className="text-xs text-[var(--text-secondary)]">
+          {activeVendors.length} vendor aktif ({categoryFilter})
+        </span>
+        <button
+          type="button"
+          onClick={() => exportVendorsPdf(state, categoryFilter)}
+          aria-label="Unduh PDF Vendor"
+          className="h-9 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-semibold inline-flex items-center gap-1.5"
+        >
+          <Download className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+          <span>Unduh PDF</span>
+        </button>
       </div>
 
       {/* MODE 1: DAFTAR VENDOR (F07) */}

@@ -21,6 +21,7 @@ import {
   ParsedGuestRow,
   parseGuestImportFile,
 } from "@/lib/export-utils";
+import { exportGuestsPdf } from "@/lib/pdf-export";
 import {
   formatTanggalID,
   getInitials,
@@ -192,19 +193,30 @@ export function TamuScreen() {
 
   return (
     <div className="space-y-4">
-      {/* Header + Tombol Excel (F10) */}
+      {/* Header + Tombol PDF & Excel (F10) */}
       <div className="flex items-center justify-between gap-2">
         <h1 className="font-serif-display text-[30px] leading-tight font-semibold">
           Daftar tamu
         </h1>
-        <button
-          type="button"
-          onClick={() => setShowExcelModal(true)}
-          className="h-10 px-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-semibold flex items-center gap-1.5"
-        >
-          <FileSpreadsheet className="w-4 h-4 text-[var(--accent-primary)]" />
-          <span>Excel</span>
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => exportGuestsPdf(state, selectedEventId)}
+            aria-label="Unduh PDF Daftar Tamu"
+            className="h-10 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-semibold flex items-center gap-1.5"
+          >
+            <Download className="w-4 h-4 text-[var(--accent-primary)]" />
+            <span>PDF</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowExcelModal(true)}
+            className="h-10 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-semibold flex items-center gap-1.5"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-[var(--accent-primary)]" />
+            <span>Excel</span>
+          </button>
+        </div>
       </div>
 
       {/* Dropdown Acara */}

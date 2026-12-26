@@ -7,6 +7,7 @@ import {
   Calendar,
   Check,
   Clock,
+  Download,
   FileText,
   MapPin,
   Plus,
@@ -21,6 +22,11 @@ import {
   formatTanggalID,
   timeToMinutes,
 } from "@/lib/format";
+import {
+  exportChecklistPdf,
+  exportDocumentsPdf,
+  exportRundownPdf,
+} from "@/lib/pdf-export";
 import { DocumentItem, PartySide, PersiapanSubTab } from "@/lib/types";
 import { useWedding } from "./WeddingContext";
 
@@ -255,7 +261,20 @@ export function PersiapanScreen() {
             </div>
           </div>
 
-          <PartyFilterBar value={partyFilter} onChange={setPartyFilter} />
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex-1 min-w-0">
+              <PartyFilterBar value={partyFilter} onChange={setPartyFilter} />
+            </div>
+            <button
+              type="button"
+              onClick={() => exportChecklistPdf(state, selectedEventFilter, partyFilter)}
+              aria-label="Unduh PDF Checklist"
+              className="h-9 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 hover:bg-[var(--bg-subtle)]"
+            >
+              <Download className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+              <span>PDF</span>
+            </button>
+          </div>
 
           {filteredTasks.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[var(--border-subtle)] p-6 text-center space-y-3">
@@ -340,7 +359,20 @@ export function PersiapanScreen() {
             Pantau status berkas administrasi secara mandiri. Nikah Kit tidak meminta unggahan foto KTP atau menggantikan daftar resmi instansi.
           </div>
 
-          <PartyFilterBar value={partyFilter} onChange={setPartyFilter} />
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex-1 min-w-0">
+              <PartyFilterBar value={partyFilter} onChange={setPartyFilter} />
+            </div>
+            <button
+              type="button"
+              onClick={() => exportDocumentsPdf(state, selectedEventFilter, partyFilter)}
+              aria-label="Unduh PDF Dokumen"
+              className="h-9 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 hover:bg-[var(--bg-subtle)]"
+            >
+              <Download className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+              <span>PDF</span>
+            </button>
+          </div>
 
           {filteredDocs.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[var(--border-subtle)] p-6 text-center text-sm text-[var(--text-secondary)]">
@@ -424,14 +456,25 @@ export function PersiapanScreen() {
       {/* TAB 3: RUNDOWN (F13 - menjaga menu Persiapan tetap aktif!) */}
       {persiapanTab === "rundown" && (
         <div className="space-y-4">
-          <div className="flex items-center gap-2 text-sm text-[var(--text-secondary)] px-1">
-            <Calendar className="w-4 h-4 text-[var(--accent-primary)]" />
-            <span>
-              {activeRundownEvent?.name ?? "Acara"} ·{" "}
-              {activeRundownEvent?.date
-                ? formatTanggalID(activeRundownEvent.date)
-                : "Tanggal belum diatur"}
-            </span>
+          <div className="flex items-center justify-between gap-2 px-1">
+            <div className="flex items-center gap-2 text-sm text-[var(--text-secondary)] min-w-0">
+              <Calendar className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+              <span className="truncate">
+                {activeRundownEvent?.name ?? "Acara"} ·{" "}
+                {activeRundownEvent?.date
+                  ? formatTanggalID(activeRundownEvent.date)
+                  : "Tanggal belum diatur"}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => exportRundownPdf(state, activeRundownEventId)}
+              aria-label="Unduh PDF Rundown"
+              className="h-9 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 hover:bg-[var(--bg-subtle)]"
+            >
+              <Download className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+              <span>Unduh PDF</span>
+            </button>
           </div>
 
           {overlapIds.size > 0 && (
