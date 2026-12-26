@@ -55,6 +55,7 @@ describe("Aturan Produk & Perhitungan Nikah Kit (PRD v1.0)", () => {
     expect(finA.totalPlanB).toBe(34_000_000);
     expect(finA.projectedTotal).toBe(32_000_000);
     expect(finA.totalPaid).toBe(5_000_000);
+    expect(finA.remainingBill).toBe(27_000_000);
     expect(finA.remainingObligation).toBe(17_000_000);
     expect(finA.remainingBudgetCap).toBe(18_000_000);
     expect(finA.categoryBreakdown.map((c) => c.percentOfCap)).toEqual([44, 20]);
