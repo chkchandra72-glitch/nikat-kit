@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import crypto from "node:crypto";
 import {
   calculateFinancialSummary,
   computeInAppReminders,
@@ -14,6 +15,11 @@ import {
   normalizeWhatsAppNumber,
   sanitizeSpreadsheetCell,
 } from "@/lib/format";
+import {
+  matchesProductFilter,
+  parseLynkWebhookPayload,
+  verifyLynkSignature,
+} from "@/lib/lynk";
 import { generateLicenseCode, hashLicenseCode } from "@/lib/security";
 
 describe("Aturan Produk & Perhitungan Nikah Kit (PRD v1.0)", () => {
@@ -139,5 +145,48 @@ describe("Aturan Produk & Perhitungan Nikah Kit (PRD v1.0)", () => {
     expect(formatTanggalLengkapID("2027-06-20")).toBe("Minggu, 20 Juni 2027");
     expect(isDarkHexColor("#E2EBE3")).toBe(false);
     expect(isDarkHexColor("#28473E")).toBe(true);
+  });
+
+  it("Webhook Lynk.id: Parsing payload dan validasi X-Lynk-Signature HMAC & SHA256", () => {
+    const sample = {
+      event: "payment.success",
+      data: {
+        message_id: "MSG-123",
+        refId: "LNK-999",
+        customer: {
+          name: "Veronica",
+          email: "VERO@Contoh.ID ",
+          phone: "08123456789",
+        },
+        totals: { grandTotal: 99000 },
+        items: [{ title: "NikahKit Wedding Planner", price: 99000, qty: 1 }],
+      },
+    };
+    const rawBody = JSON.stringify(sample);
+    const key = "secret_merchant_key_123";
+    const parsed = parseLynkWebhookPayload(sample);
+
+    expect(parsed.isPaymentSuccess).toBe(true);
+    expect(parsed.customerEmail).toBe("vero@contoh.id");
+    expect(parsed.refId).toBe("LNK-999");
+    expect(matchesProductFilter(parsed.itemTitles, "nikahkit,planner")).toBe(true);
+    expect(matchesProductFilter(parsed.itemTitles, "ebook")).toBe(false);
+
+    const sigSha = crypto
+      .createHash("sha256")
+      .update(`99000LNK-999MSG-123${key}`)
+      .digest("hex");
+    expect(
+      verifyLynkSignature({ rawBody, signatureHeader: sigSha, merchantKey: key, parsed })
+    ).toBe(true);
+
+    const sigHmac = crypto.createHmac("sha256", key).update(rawBody).digest("hex");
+    expect(
+      verifyLynkSignature({ rawBody, signatureHeader: sigHmac, merchantKey: key, parsed })
+    ).toBe(true);
+
+    expect(
+      verifyLynkSignature({ rawBody, signatureHeader: "salah-total", merchantKey: key, parsed })
+    ).toBe(false);
   });
 });
