@@ -48,8 +48,16 @@ export function parseLynkWebhookPayload(raw: unknown): ParsedLynkOrder {
     .filter(Boolean);
 
   const event = String(root.event ?? "").trim().toLowerCase();
-  const isPaymentSuccess =
-    event === "payment.success" || event === "order.paid" || event === "order.completed";
+  const messageAction = String(data.message_action ?? "").trim().toUpperCase();
+  const isSuccessAction =
+    !messageAction || messageAction === "SUCCESS" || messageAction === "PAID";
+  const isPaymentEvent =
+    event === "payment.received" ||
+    event === "payment.success" ||
+    event === "payment.paid" ||
+    event === "order.paid" ||
+    event === "order.completed";
+  const isPaymentSuccess = isPaymentEvent && isSuccessAction;
 
   const refId = String(msgData.refId ?? data.refId ?? "").trim();
   const messageId = String(data.message_id ?? msgData.message_id ?? root.message_id ?? "").trim();
