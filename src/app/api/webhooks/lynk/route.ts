@@ -36,6 +36,13 @@ export async function POST(request: Request) {
   });
 
   if (!sigValid) {
+    console.warn("[lynk-webhook] 401 invalid signature", {
+      event: parsed.event,
+      hasSigHeader: Boolean(request.headers.get("x-lynk-signature")),
+      hasRefId: Boolean(parsed.refId),
+      hasMessageId: Boolean(parsed.messageId),
+      hasGrandTotal: parsed.grandTotal !== null,
+    });
     return NextResponse.json({ error: "Signature webhook tidak valid." }, { status: 401 });
   }
 
@@ -169,6 +176,9 @@ export async function POST(request: Request) {
       appUrl,
     });
     emailDelivered = mailRes.ok;
+    if (!mailRes.ok) {
+      console.error("[lynk-webhook] SMTP send failed:", mailRes.error);
+    }
     deliveryDetail = mailRes.ok
       ? "Email kode lisensi & link sandi terkirim via SMTP"
       : `SMTP gagal: ${mailRes.error ?? "unknown"}`;
