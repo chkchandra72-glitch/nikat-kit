@@ -47,6 +47,10 @@ export async function POST(request: Request) {
   }
 
   if (!parsed.isPaymentSuccess) {
+    console.info("[lynk-webhook] ignored non-paid event:", {
+      event: parsed.event,
+      refId: parsed.refId,
+    });
     return NextResponse.json({
       ok: true,
       ignored: true,
@@ -55,6 +59,10 @@ export async function POST(request: Request) {
   }
 
   if (!matchesProductFilter(parsed.itemTitles, process.env.LYNK_PRODUCT_FILTER)) {
+    console.info("[lynk-webhook] ignored product filter:", {
+      itemTitles: parsed.itemTitles,
+      refId: parsed.refId,
+    });
     return NextResponse.json({
       ok: true,
       ignored: true,
@@ -232,6 +240,12 @@ export async function POST(request: Request) {
     actor_user_id: null,
     action: "created_via_lynk",
     reason: `Webhook Lynk.id · Ref ${orderRef} · ${deliveryDetail}`,
+  });
+
+  console.info("[lynk-webhook] provisioned:", {
+    orderRef,
+    emailDelivered,
+    smtpReady,
   });
 
   return NextResponse.json({
