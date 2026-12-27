@@ -18,7 +18,7 @@ function escapeHtml(text: string): string {
 
 function createSmtpTransport() {
   const user = process.env.SMTP_USER!.trim();
-  const pass = process.env.SMTP_PASS!.trim();
+  const pass = process.env.SMTP_PASS!.replace(/\s+/g, "");
   const isGmail = user.toLowerCase().endsWith("@gmail.com") || user.toLowerCase().endsWith("@googlemail.com");
   const host = process.env.SMTP_HOST?.trim() || (isGmail ? "smtp.gmail.com" : "");
   const port = Number(process.env.SMTP_PORT?.trim() || (isGmail ? "465" : "587"));

@@ -95,11 +95,17 @@ export function verifyLynkSignature(params: {
     .digest("hex");
   if (safeTimingEqualHex(sig, hmacHex)) return true;
 
-  // Metode 2: SHA256(grandTotal + refId + message_id + merchantKey)
+  // Metode 2 & 3: SHA256 atau HMAC-SHA256 dari grandTotal + refId + message_id + merchantKey
   if (params.parsed.grandTotal !== null && params.parsed.refId && params.parsed.messageId) {
     const concatenated = `${params.parsed.grandTotal}${params.parsed.refId}${params.parsed.messageId}${key}`;
     const shaHex = crypto.createHash("sha256").update(concatenated, "utf8").digest("hex");
     if (safeTimingEqualHex(sig, shaHex)) return true;
+
+    const hmacConcatHex = crypto
+      .createHmac("sha256", key)
+      .update(concatenated, "utf8")
+      .digest("hex");
+    if (safeTimingEqualHex(sig, hmacConcatHex)) return true;
   }
 
   return false;
